@@ -56,7 +56,10 @@
     scope = {pitcher, params: new URLSearchParams(params)};
     scope.params.set("season", "2026");
     page = 1;
-    if (section.open) load();
+    if (section.open) {
+      compactHeader();
+      load();
+    }
   }
   function endpoint() {
     return root.dataset.pitchersUrl.replace(/\/$/, "") + "/" +
@@ -90,6 +93,7 @@
         ? result.linked_pitches.toLocaleString() + " linked official pages / " +
           result.matching_pitches.toLocaleString() + " matching pitches"
         : "Video index is not installed for this version. Analytics are unchanged.";
+      compactHeader();
       el("rows").replaceChildren();
       theaterButton.hidden = !result.inline_enabled;
       if (!result.pitches.length) {
@@ -107,7 +111,9 @@
           cell.textContent = value ?? "—";
           if (column === 2) {
             cell.className = "pitch-video-type";
-            cell.style.color = pitchColors[pitch.pitch_type_code] || "#64748b";
+            const color = pitchColors[pitch.pitch_type_code] || "#64748b";
+            cell.style.color = color;
+            cell.style.setProperty("--pitch-type-color", color);
           }
         });
         const button = document.createElement("button");
@@ -133,14 +139,41 @@
       }
     }
   }
+  // Measure the space reclaimed from the original header, then give only
+  // that vertical budget to the normal player. Theater has its own layout.
+  function compactHeader() {
+    if (!section.open || inTheater()) return;
+    const heading = section.querySelector(":scope > summary");
+    const filterbar = section.querySelector(":scope > .pitch-video-filterbar");
+    if (!heading || !filterbar || section.getBoundingClientRect().width === 0) return;
+    const bottom = () => Math.max(heading.getBoundingClientRect().bottom,
+      filterbar.getBoundingClientRect().bottom);
+    section.classList.toggle("is-compact-header", false);
+    const previous = bottom();
+    section.classList.toggle("is-compact-header", true);
+    const reclaimed = Math.max(0, previous - bottom());
+    section.style.setProperty("--video-header-space", Math.floor(reclaimed) + "px");
+  }
+  player.addEventListener("loadedmetadata", () => {
+    if (player.videoWidth && player.videoHeight) {
+      section.style.setProperty("--video-aspect", String(player.videoWidth / player.videoHeight));
+    }
+  });
+  window.addEventListener("resize", () => {
+    compactHeader();
+    sizeQueue();
+  });
   function sizeQueue() {
-    const rows = Array.from(el("rows").rows).slice(0, 5);
+    const rows = Array.from(el("rows").rows).slice(0, inTheater() ? 3 : 5);
     const wrap = rows[0]?.closest(".pitch-video-table-wrap");
     if (!wrap || !rows.length || !section.open) return;
     const header = wrap.querySelector("thead");
     const height = (header?.getBoundingClientRect().height || 0) +
       rows.reduce((total, row) => total + row.getBoundingClientRect().height, 0);
-    if (height > 0) wrap.style.setProperty("--pitch-queue-height", Math.ceil(height + wrap.offsetHeight - wrap.clientHeight) + "px");
+    if (height > 0) {
+      const property = inTheater() ? "--theater-queue-height" : "--pitch-queue-height";
+      wrap.style.setProperty(property, Math.ceil(height + wrap.offsetHeight - wrap.clientHeight) + "px");
+    }
   }
   if (typeof ResizeObserver !== "undefined") {
     const queueObserver = new ResizeObserver(sizeQueue);
@@ -178,18 +211,7 @@
       button.setAttribute("aria-pressed", String(i === index));
       button.textContent = i === index ? "Selected" : "Review";
     });
-    const activeRow = el("rows").rows[index];
-    const wrap = activeRow?.closest(".pitch-video-table-wrap");
-    if (activeRow && wrap) {
-      const rowBox = activeRow.getBoundingClientRect();
-      const wrapBox = wrap.getBoundingClientRect();
-      const headerHeight = wrap.querySelector("thead")?.offsetHeight || 0;
-      if (rowBox.top < wrapBox.top + headerHeight) {
-        wrap.scrollTop += rowBox.top - wrapBox.top - headerHeight;
-      } else if (rowBox.bottom > wrapBox.bottom) {
-        wrap.scrollTop += rowBox.bottom - wrapBox.bottom;
-      }
-    }
+    keepSelectedInView();
     if (!data.inline_enabled) return;
     const controller = new AbortController();
     clipRequest = controller;
@@ -217,6 +239,20 @@
       }
     }
   }
+  function keepSelectedInView() {
+    const activeRow = el("rows").rows[selected];
+    const wrap = activeRow?.closest(".pitch-video-table-wrap");
+    if (activeRow && wrap) {
+      const rowBox = activeRow.getBoundingClientRect();
+      const wrapBox = wrap.getBoundingClientRect();
+      const headerHeight = wrap.querySelector("thead")?.offsetHeight || 0;
+      if (rowBox.top < wrapBox.top + headerHeight) {
+        wrap.scrollTop += rowBox.top - wrapBox.top - headerHeight;
+      } else if (rowBox.bottom > wrapBox.bottom) {
+        wrap.scrollTop += rowBox.bottom - wrapBox.bottom;
+      }
+    }
+  }
   function next(auto = false) {
     if (!section.open || !data || selected < 0) return;
     if (selected + 1 < data.pitches.length) select(selected + 1, auto);
@@ -229,6 +265,7 @@
     if (wasOpen === section.open) return;
     wasOpen = section.open;
     if (section.open) {
+      compactHeader();
       if (!scope) return;
       if (data && selected >= 0) {
         sizeQueue();
@@ -267,7 +304,9 @@
   document.addEventListener("fullscreenchange", () => {
     theaterButton.textContent = inTheater() ? "Exit Theater Mode" : "Theater Mode";
     theaterButton.setAttribute("aria-pressed", String(inTheater()));
+    compactHeader();
     sizeQueue();
+    keepSelectedInView();
   });
   window.PitchVideo = {clear, setScope};
 })();

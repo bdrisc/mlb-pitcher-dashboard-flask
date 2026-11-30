@@ -15,7 +15,7 @@ class Element {
     this.children = [];
     this.listeners = {};
     this.attributes = {};
-    this.style = {};
+    this.style = { setProperty(key, value) { this[key] = value; } };
     this.classes = new Set();
     this.classList = { toggle: (key, on) => on ? this.classes.add(key) : this.classes.delete(key) };
     this.playCalls = 0;
@@ -28,7 +28,7 @@ class Element {
   replaceChildren(...children) { this.children = children; }
   insertCell() { const cell = new Element(); this.append(cell); return cell; }
   querySelector(tag) { return tag === "button" ? this.children.at(-1)?.children[0] : null; }
-  closest(tag) { return tag === "section" ? this.outer : null; }
+  closest(tag) { return tag === "section" ? this.outer : tag === ".pitch-video-table-wrap" ? this.wrap : null; }
   setAttribute(key, value) { this.attributes[key] = value; }
   removeAttribute(key) { delete this.attributes[key]; delete this[key]; }
   hasAttribute(key) { return this[key] != null || this.attributes[key] != null; }
@@ -41,7 +41,7 @@ function pitch(n) {
     pitch_type: n === 2 ? "Slider" : "Fastball", pitch_type_code: n === 2 ? "SL" : "FF", velocity: 95, count: "0-0", batter_side: "R",
     description: "called_strike", video_url: "https://baseballsavant.mlb.com/sporty-videos?playId=" + n };
 }
-function harness(inline) {
+function harness(inline, pageSize = 2, total = 3) {
   const ids = new Map();
   const el = id => {
     if (!ids.has(id)) ids.set(id, new Element());
@@ -57,7 +57,7 @@ function harness(inline) {
   el("pitch-video-review").requestFullscreen = async () => {
     document.fullscreenElement = el("pitch-video-review"); document.listeners.fullscreenchange?.();
   };
-  const context = { window: {}, URL, URLSearchParams, AbortController, document,
+  const context = { window: { addEventListener() {} }, URL, URLSearchParams, AbortController, document,
     fetch: async url => {
       calls.push(url);
       if (url.endsWith("/clip")) {
@@ -66,8 +66,8 @@ function harness(inline) {
       }
       const page = new URL(url, "https://example.com").searchParams.get("page");
       return {ok: true, json: async () => ({
-        index_ready: true, linked_pitches: 3, matching_pitches: 3, page_size: 2,
-        inline_enabled: inline, pitches: page === "2" ? [pitch(3)] : [pitch(1), pitch(2)],
+        index_ready: true, linked_pitches: total, matching_pitches: total, page_size: pageSize,
+        inline_enabled: inline, pitches: Array.from({length: Math.max(0, Math.min(pageSize, total - (Number(page) - 1) * pageSize))}, (_, i) => pitch((Number(page) - 1) * pageSize + i + 1)),
       })};
     },
   };
@@ -184,4 +184,25 @@ test("theater mode keeps the real queue and player together through selection an
 test("video pitch colors match the arsenal palette exactly", () => {
   const palette = source => source.match(/const pitchColors = \{[\s\S]*?\n  \};/)[0];
   assert.equal(palette(read("app/static/pitch-video.js")), palette(read("app/static/savant-card.js")));
+});
+
+test("normal queue measures five rows and theater measures three, without changing page size", async () => {
+  const {get, document} = harness(true, 6, 6);
+  await flush();
+  const header = {offsetHeight: 20, getBoundingClientRect: () => ({height: 20})};
+  const wrap = {style: {setProperty(k,v) {this[k]=v;}}, offsetHeight: 122, clientHeight: 120,
+    querySelector: () => header, getBoundingClientRect: () => ({top: 0, bottom: 122}), scrollTop: 0};
+  get("rows").rows.forEach((row,i) => {
+    row.wrap = wrap;
+    row.getBoundingClientRect = () => ({height: 24, top: 20+i*24, bottom: 44+i*24});
+  });
+  document.listeners.fullscreenchange();
+  assert.equal(wrap.style["--pitch-queue-height"], "142px");
+  get("fullscreen").fire("click");
+  await flush();
+  assert.equal(wrap.style["--theater-queue-height"], "94px");
+  assert.equal(get("rows").rows.length, 6);
+  get("fullscreen").fire("click");
+  await flush();
+  assert.equal(wrap.style["--pitch-queue-height"], "142px");
 });
