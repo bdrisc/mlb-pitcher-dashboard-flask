@@ -47,6 +47,8 @@
     if (!scope) return;
     listRequest?.abort();
     stopClip();
+    data = null;
+    selected = -1;
     const token = ++generation;
     const controller = new AbortController();
     listRequest = controller;
@@ -81,7 +83,11 @@
         button.type = "button";
         button.className = "text-button";
         button.textContent = "Review";
-        button.addEventListener("click", () => select(index, false));
+        button.addEventListener("click", event => {
+          event.stopPropagation();
+          select(index, true);
+        });
+        row.addEventListener("click", () => select(index, true));
         row.insertCell().append(button);
         el("rows").append(row);
       });
@@ -105,7 +111,7 @@
     } catch (_) { return false; }
   }
   async function select(index, auto) {
-    if (!data || index < 0 || index >= data.pitches.length) return;
+    if (!section.open || !data || index < 0 || index >= data.pitches.length) return;
     stopClip();
     selected = index;
     const pitch = data.pitches[index];
@@ -115,13 +121,15 @@
       pitch.count, formatResult(pitch.events || pitch.description)].filter(Boolean).join(" · ");
     el("link").href = pitch.video_url;
     el("position").textContent = ((page - 1) * data.page_size + index + 1) +
-      " of " + data.linked_pitches;
+      " of " + data.linked_pitches.toLocaleString("en-US");
     el("prev").disabled = index === 0 && page === 1;
     el("next").disabled = index + 1 === data.pitches.length &&
       page * data.page_size >= data.linked_pitches;
     Array.from(el("rows").rows).forEach((row, i) => {
       row.classList.toggle("pitch-video-selected", i === index);
-      row.querySelector("button").setAttribute("aria-pressed", String(i === index));
+      const button = row.querySelector("button");
+      button.setAttribute("aria-pressed", String(i === index));
+      button.textContent = i === index ? "Selected" : "Review";
     });
     const activeRow = el("rows").rows[index];
     const wrap = activeRow?.closest(".pitch-video-table-wrap");
@@ -149,9 +157,14 @@
       player.hidden = false;
       el("fullscreen").hidden = false;
       el("message").textContent = "";
-      if (auto) player.play().catch(() => {
-        el("message").textContent = "Press play to continue.";
-      });
+      if (auto) {
+        try { await player.play(); }
+        catch (_) {
+          if (!controller.signal.aborted && generation === token && selected === index) {
+            el("message").textContent = "Press play to continue.";
+          }
+        }
+      }
     } catch (error) {
       if (!controller.signal.aborted && generation === token && selected === index) {
         el("message").textContent = "Inline clip unavailable; use the official MLB link.";
@@ -159,7 +172,7 @@
     }
   }
   function next(auto = false) {
-    if (!data) return;
+    if (!section.open || !data || selected < 0) return;
     if (selected + 1 < data.pitches.length) select(selected + 1, auto);
     else if (page * data.page_size < data.linked_pitches) {
       page++;
@@ -176,15 +189,17 @@
   });
   el("outcome").addEventListener("change", () => { page = 1; load(); });
   el("prev").addEventListener("click", () => {
-    if (selected > 0) select(selected - 1, false);
-    else if (page > 1) { page--; load(false, true); }
+    if (selected > 0) select(selected - 1, true);
+    else if (page > 1) { page--; load(true, true); }
   });
-  el("next").addEventListener("click", () => next());
+  el("next").addEventListener("click", () => next(true));
   el("prev-page").addEventListener("click", () => { if (page > 1) { page--; load(); } });
   el("next-page").addEventListener("click", () => {
     if (data && page * data.page_size < data.linked_pitches) { page++; load(); }
   });
-  player.addEventListener("ended", () => next(true));
+  player.addEventListener("ended", () => {
+    if (data?.inline_enabled && player.ended && !player.hidden) next(true);
+  });
   player.addEventListener("error", () => {
     if (player.hasAttribute("src")) {
       el("message").textContent = "Clip could not play; use the official MLB link.";

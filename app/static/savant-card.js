@@ -114,6 +114,11 @@ if (root) {
     "usage_pct",
   ]);
 
+  // Missing optional coverage is unknown, not zero. Keep narrow samples renderable.
+  function formatCount(value) {
+    return value == null || !Number.isFinite(Number(value)) ? "—" : Number(value).toLocaleString("en-US");
+  }
+
   function formatNumber(value, digits = 1) {
     if (value === null || value === undefined) return "—";
     return Number(value).toLocaleString("en-US", {
@@ -406,25 +411,25 @@ if (root) {
   function xslgTitle(metrics) {
     const scored = metrics.xslg_scored_at_bats || 0;
     const untracked = metrics.xslg_untracked_at_bats || 0;
-    return `Expected slugging against: sum of Savant expected total bases on tracked batted balls divided by ${scored.toLocaleString("en-US")} scored at-bats (tracked contact plus strikeouts). Strikeouts count as zero; walks, HBP and sacrifices are excluded. ${untracked.toLocaleString("en-US")} untracked at-bats were omitted rather than treated as zeros. Lower is better; recalculates with active filters.`;
+    return `Expected slugging against: sum of Savant expected total bases on tracked batted balls divided by ${formatCount(scored)} scored at-bats (tracked contact plus strikeouts). Strikeouts count as zero; walks, HBP and sacrifices are excluded. ${untracked.toLocaleString("en-US")} untracked at-bats were omitted rather than treated as zeros. Lower is better; recalculates with active filters.`;
   }
 
   function xbaTitle(metrics) {
     const scored = metrics.xba_scored_at_bats || 0;
     const untracked = metrics.xba_untracked_at_bats || 0;
-    return `Expected batting average allowed: sum of Statcast hit probabilities on tracked batted balls divided by ${scored.toLocaleString("en-US")} scored at-bats (tracked batted balls plus strikeouts). Strikeouts count as zero. Walks, hit-by-pitches and sacrifices do not count as at-bats. ${untracked.toLocaleString("en-US")} untracked at-bats are omitted instead of treated as zeros. Lower is better; recalculates with active filters.`;
+    return `Expected batting average allowed: sum of Statcast hit probabilities on tracked batted balls divided by ${formatCount(scored)} scored at-bats (tracked batted balls plus strikeouts). Strikeouts count as zero. Walks, hit-by-pitches and sacrifices do not count as at-bats. ${untracked.toLocaleString("en-US")} untracked at-bats are omitted instead of treated as zeros. Lower is better; recalculates with active filters.`;
   }
 
   function wobaTitle(metrics) {
     if (metrics.woba_pending_outcomes) return "Waiting for Baseball Savant to verify all selected outcomes.";
-    const eligible = metrics.woba_denominator.toLocaleString("en-US");
+    const eligible = formatCount(metrics.woba_denominator);
     return `Actual weighted on-base average allowed on the selected pitches. Uses Baseball Savant's exact weights across ${eligible} eligible plate appearances. Lower is better.`;
   }
 
   function zoneWhiffTitle(metrics, prefix = "zone") {
     const location = prefix === "zone" ? "in-zone" : "out-of-zone";
-    const whiffs = metrics[`${prefix}_whiff_count`].toLocaleString("en-US");
-    const swings = metrics[`${prefix}_swing_count`].toLocaleString("en-US");
+    const whiffs = formatCount(metrics[`${prefix}_whiff_count`]);
+    const swings = formatCount(metrics[`${prefix}_swing_count`]);
     return `${whiffs} whiffs / ${swings} ${location} swings. Uses the same swing and whiff definitions as Whiff%; excludes pitches without known location.`;
   }
 
@@ -433,7 +438,7 @@ if (root) {
     const checked = metrics.barrel_checked_bbe_count;
     const classified = metrics.barrel_classified_bbe_count;
     const pending = total - checked;
-    return `${metrics.barrel_count.toLocaleString("en-US")} official barrels / ${total.toLocaleString("en-US")} batted-ball events allowed. Lower is better. ${classified.toLocaleString("en-US")} classified; ${(checked - classified).toLocaleString("en-US")} source-checked events lack classification. ${pending.toLocaleString("en-US")} events awaiting backfill. All batted-ball events remain in the denominator; the rate is withheld until backfill is complete and at least one event is classified.`;
+    return `${formatCount(metrics.barrel_count)} official barrels / ${formatCount(total)} batted-ball events allowed. Lower is better. ${formatCount(classified)} classified; ${formatCount((checked - classified))} source-checked events lack classification. ${formatCount(pending)} events awaiting backfill. All batted-ball events remain in the denominator; the rate is withheld until backfill is complete and at least one event is classified.`;
   }
 
   function battedBallTypeTitle(key, metrics) {
@@ -442,16 +447,16 @@ if (root) {
     const count = metrics[counts[key]] || 0;
     const total = metrics.batted_ball_type_count || 0;
     const unclassified = metrics.batted_ball_type_unclassified || 0;
-    return `${labels[key]}: ${count.toLocaleString("en-US")} / ${total.toLocaleString("en-US")} classified batted-ball events. ${unclassified.toLocaleString("en-US")} unclassified events excluded. These four mutually exclusive shares sum to 100.0% when classification data are available; the percentages respond to the selected filters.`;
+    return `${labels[key]}: ${formatCount(count)} / ${formatCount(total)} classified batted-ball events. ${formatCount(unclassified)} unclassified events excluded. These four mutually exclusive shares sum to 100.0% when classification data are available; the percentages respond to the selected filters.`;
   }
 
   function putawayTitle(metrics) {
-    return `${metrics.putaway_strikeout_count.toLocaleString("en-US")} strikeouts / ${metrics.putaway_pitch_count.toLocaleString("en-US")} two-strike pitches thrown. Count is before the pitch; called and swinging strikeouts count. Automatic calls are excluded.`;
+    return `${formatCount(metrics.putaway_strikeout_count)} strikeouts / ${formatCount(metrics.putaway_pitch_count)} two-strike pitches thrown. Count is before the pitch; called and swinging strikeouts count. Automatic calls are excluded.`;
   }
 
   function runValueTitle(metrics) {
     const count = metrics.run_value_pitch_count || 0;
-    return `Context-neutral runs prevented per 100 pitches; higher is better. ${count.toLocaleString("en-US")} of ${(metrics.run_value_denominator || 0).toLocaleString("en-US")} pitches have run-value data (${formatNumber(metrics.run_value_coverage_pct || 0)}% coverage).`;
+    return `Context-neutral runs prevented per 100 pitches; higher is better. ${formatCount(count)} of ${formatCount((metrics.run_value_denominator || 0))} pitches have run-value data (${formatNumber(metrics.run_value_coverage_pct || 0)}% coverage).`;
   }
 
   function expectedRunValueQualityTitle(metrics) {
@@ -466,7 +471,7 @@ if (root) {
       limited_coverage: "Incomplete tracking: the observed-versus-expected comparison may be biased.",
       unavailable: "No paired expected RV sample."
     };
-    return `${tracked.toLocaleString("en-US")} / ${total.toLocaleString("en-US")} eligible contact plays tracked (${percent}); ${advisory[status] || advisory.unavailable}`;
+    return `${formatCount(tracked)} / ${formatCount(total)} eligible contact plays tracked (${percent}); ${advisory[status] || advisory.unavailable}`;
   }
 
   function expectedRunValueTitle(metrics) {
@@ -477,7 +482,7 @@ if (root) {
     const unsupported = metrics.expected_run_value_unsupported_contact || 0;
     const unknownScale = metrics.expected_run_value_unknown_scale || 0;
     const mismatches = metrics.expected_run_value_imported_weight_mismatch || 0;
-    return `Custom contact-adjusted xRV, NOT an official Baseball Savant xRV metric. Starts with stored context-neutral pitcher RV (verified when the Savant refresh has run), then adds (seasonal FanGraphs outcome wOBA weight − Statcast estimated wOBA on contact) / the SAME season's FanGraphs wOBAScale. This prevents older exported wOBA weights from being mixed with updated seasonal scales. Balls, strikes, whiffs, walks and HBP retain actual pitch RV. ${scored.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} physical pitches scored (${formatNumber(metrics.expected_run_value_coverage_pct || 0)}% coverage); ${missing.toLocaleString("en-US")} unscored batted balls, including ${unsupported.toLocaleString("en-US")} excluded unusual events; ${missingRV.toLocaleString("en-US")} missing RV; ${unknownScale.toLocaleString("en-US")} missing seasonal scales; ${mismatches.toLocaleString("en-US")} stored contact weights differ from the current FanGraphs constants. Missing contact is NOT treated as zero difference. Higher xRV is better for pitchers. ${expectedRunValueQualityTitle(metrics)}. This metric was calibrated against observed contact on the public 2026 cohort; it has not shown statistically reliable superior future-RV prediction versus actual RV.`;
+    return `Custom contact-adjusted xRV, NOT an official Baseball Savant xRV metric. Starts with stored context-neutral pitcher RV (verified when the Savant refresh has run), then adds (seasonal FanGraphs outcome wOBA weight − Statcast estimated wOBA on contact) / the SAME season's FanGraphs wOBAScale. This prevents older exported wOBA weights from being mixed with updated seasonal scales. Balls, strikes, whiffs, walks and HBP retain actual pitch RV. ${formatCount(scored)} of ${formatCount(total)} physical pitches scored (${formatNumber(metrics.expected_run_value_coverage_pct || 0)}% coverage); ${formatCount(missing)} unscored batted balls, including ${formatCount(unsupported)} excluded unusual events; ${formatCount(missingRV)} missing RV; ${formatCount(unknownScale)} missing seasonal scales; ${formatCount(mismatches)} stored contact weights differ from the current FanGraphs constants. Missing contact is NOT treated as zero difference. Higher xRV is better for pitchers. ${expectedRunValueQualityTitle(metrics)}. This metric was calibrated against observed contact on the public 2026 cohort; it has not shown statistically reliable superior future-RV prediction versus actual RV.`;
   }
 
   function signedMovement(value) {
@@ -494,7 +499,7 @@ if (root) {
     if (!pitch.movement_avg_pitches) {
       return "A verified full-MLB arm-angle movement reference has not been loaded for this season. Never uses the limited public pitcher cohort.";
     }
-    const slots = `${pitch.movement_avg_pitchers} MLB pitchers, ${pitch.movement_avg_pitches.toLocaleString("en-US")} pitches`;
+    const slots = `${pitch.movement_avg_pitchers} MLB pitchers, ${formatCount(pitch.movement_avg_pitches)} pitches`;
     const caveat = pitch.movement_avg_pitchers < 5 || pitch.movement_avg_pitches < 100
       ? "Insufficient MLB comparison sample; no residual displayed."
       : "Positive HB means more arm-side break than average; negative HB means more glove-side break. Positive IVB means more rise.";
@@ -581,7 +586,7 @@ if (root) {
       pitchCell.append(label);
       row.append(pitchCell);
 
-      tableCell(row, Number(pitch.pitch_count).toLocaleString("en-US"));
+      tableCell(row, formatCount(Number(pitch.pitch_count)));
       tableCell(row, formatMetric("usage_pct", pitch.usage_pct), "emphasized-cell");
       tableCell(row, formatMetric("run_value_per_100", pitch.run_value_per_100)).title = runValueTitle(pitch);
       tableCell(row, formatMetric("expected_run_value_per_100", pitch.expected_run_value_per_100)).title = expectedRunValueTitle(pitch);
@@ -589,28 +594,28 @@ if (root) {
       tableCell(row, formatMetric("location_plus", pitch.location_plus));
       tableCell(row, formatMetric("pitching_plus", pitch.pitching_plus));
       tableCell(row, formatMetric("avg_velocity", pitch.avg_velocity));
-      tableCell(row, formatMetric("avg_effective_velocity", pitch.avg_effective_velocity)).title = `Average official Statcast Perceived Velocity (effective_speed; mph), adjusted for release extension relative to an average MLB release point. Not a pitch-location-based Effective Velocity or sequencing adjustment. ${pitch.effective_velocity_pitch_count.toLocaleString("en-US")} of ${pitch.pitch_count.toLocaleString("en-US")} selected pitches have valid effective-speed tracking; automatic balls/strikes excluded. Responds to active filters.`;
+      tableCell(row, formatMetric("avg_effective_velocity", pitch.avg_effective_velocity)).title = `Average official Statcast Perceived Velocity (effective_speed; mph), adjusted for release extension relative to an average MLB release point. Not a pitch-location-based Effective Velocity or sequencing adjustment. ${formatCount(pitch.effective_velocity_pitch_count)} of ${formatCount(pitch.pitch_count)} selected pitches have valid effective-speed tracking; automatic balls/strikes excluded. Responds to active filters.`;
       tableCell(row, formatMetric("max_velocity", pitch.max_velocity));
       tableCell(row, formatMetric("avg_spin", pitch.avg_spin));
-      tableCell(row, formatMetric("avg_spin_axis", pitch.avg_spin_axis)).title = `Circular average of official Statcast spin axes (0–360°) for this pitch type. 0° = topspin; 180° = backspin. ${pitch.spin_axis_pitch_count.toLocaleString("en-US")} of ${pitch.pitch_count.toLocaleString("en-US")} selected pitches have valid tracked spin axis. Automatic calls excluded. Undefined when directions cancel out. Responds to active filters.`;
+      tableCell(row, formatMetric("avg_spin_axis", pitch.avg_spin_axis)).title = `Circular average of official Statcast spin axes (0–360°) for this pitch type. 0° = topspin; 180° = backspin. ${formatCount(pitch.spin_axis_pitch_count)} of ${formatCount(pitch.pitch_count)} selected pitches have valid tracked spin axis. Automatic calls excluded. Undefined when directions cancel out. Responds to active filters.`;
       tableCell(row, formatMetric("spin_efficiency_pct", pitch.spin_efficiency_pct)).title = `Official directly measured, spin-based Baseball Savant Active Spin % for ${pitch.spin_efficiency_season || "the selected season"} and this pitch type. Full-season reference, NOT recalculated for date, batter handedness, count, venue, or other narrower filters. No movement-derived estimate; unavailable values appear as —. High or low efficiency is not automatically better.`;
-      tableCell(row, formatMetric("avg_arm_angle", pitch.avg_arm_angle)).title = `Average release arm angle measured from horizontal (0°) to over the top (90°). ${pitch.arm_angle_pitch_count.toLocaleString("en-US")} of ${pitch.pitch_count.toLocaleString("en-US")} selected pitches have valid arm-angle tracking. Responds to active filters.`;
+      tableCell(row, formatMetric("avg_arm_angle", pitch.avg_arm_angle)).title = `Average release arm angle measured from horizontal (0°) to over the top (90°). ${formatCount(pitch.arm_angle_pitch_count)} of ${formatCount(pitch.pitch_count)} selected pitches have valid arm-angle tracking. Responds to active filters.`;
       tableCell(row, formatMetric("horizontal_break", pitch.horizontal_break));
       tableCell(row, formatMetric("vertical_break", pitch.vertical_break));
-      tableCell(row, formatMetric("release_extension", pitch.release_extension)).title = `Average Statcast release extension, in feet from the front of the pitching rubber toward home plate. ${pitch.release_extension_pitch_count.toLocaleString("en-US")} of ${pitch.pitch_count.toLocaleString("en-US")} selected pitches have valid extension tracking; automatic balls and strikes excluded. Responds to active filters.`;
-      tableCell(row, formatMetric("avg_release_height", pitch.avg_release_height)).title = `Average Statcast release position above ground, in feet. ${pitch.release_height_pitch_count.toLocaleString("en-US")} of ${pitch.pitch_count.toLocaleString("en-US")} selected pitches have tracked release height; automatic balls and strikes are excluded. Responds to active filters.`;
-      tableCell(row, formatMetric("avg_release_side", pitch.avg_release_side)).title = `Average signed horizontal Statcast release position in feet from home-plate center, from the catcher's perspective. Positive = catcher's right, negative = catcher's left. ${pitch.release_side_pitch_count.toLocaleString("en-US")} of ${pitch.pitch_count.toLocaleString("en-US")} selected pitches have tracked release side; automatic balls and strikes are excluded. Responds to active filters.`;
-      tableCell(row, formatMetric("release_point_sd_inches", pitch.release_point_sd_inches)).title = `Release-point dispersion for this pitch type: sqrt(SD(side)² + SD(height)²) in inches, using sample SD on the same physically thrown pitches with both coordinates. Horizontal SD: ${formatMetric("release_side_sd_inches", pitch.release_side_sd_inches)}; vertical SD: ${formatMetric("release_height_sd_inches", pitch.release_height_sd_inches)}. Paired tracking: ${pitch.release_point_sd_pitch_count.toLocaleString("en-US")} of ${pitch.pitch_count.toLocaleString("en-US")} selected pitches. Requires at least 2. Lower is more repeatable, but not a command grade; changes across games can increase season-wide SD.`;
+      tableCell(row, formatMetric("release_extension", pitch.release_extension)).title = `Average Statcast release extension, in feet from the front of the pitching rubber toward home plate. ${formatCount(pitch.release_extension_pitch_count)} of ${formatCount(pitch.pitch_count)} selected pitches have valid extension tracking; automatic balls and strikes excluded. Responds to active filters.`;
+      tableCell(row, formatMetric("avg_release_height", pitch.avg_release_height)).title = `Average Statcast release position above ground, in feet. ${formatCount(pitch.release_height_pitch_count)} of ${formatCount(pitch.pitch_count)} selected pitches have tracked release height; automatic balls and strikes are excluded. Responds to active filters.`;
+      tableCell(row, formatMetric("avg_release_side", pitch.avg_release_side)).title = `Average signed horizontal Statcast release position in feet from home-plate center, from the catcher's perspective. Positive = catcher's right, negative = catcher's left. ${formatCount(pitch.release_side_pitch_count)} of ${formatCount(pitch.pitch_count)} selected pitches have tracked release side; automatic balls and strikes are excluded. Responds to active filters.`;
+      tableCell(row, formatMetric("release_point_sd_inches", pitch.release_point_sd_inches)).title = `Release-point dispersion for this pitch type: sqrt(SD(side)² + SD(height)²) in inches, using sample SD on the same physically thrown pitches with both coordinates. Horizontal SD: ${formatMetric("release_side_sd_inches", pitch.release_side_sd_inches)}; vertical SD: ${formatMetric("release_height_sd_inches", pitch.release_height_sd_inches)}. Paired tracking: ${formatCount(pitch.release_point_sd_pitch_count)} of ${formatCount(pitch.pitch_count)} selected pitches. Requires at least 2. Lower is more repeatable, but not a command grade; changes across games can increase season-wide SD.`;
       tableCell(row, signedMovement(pitch.hb_vs_avg)).title = movementVsAverageTitle(pitch, "hb");
       tableCell(row, signedMovement(pitch.ivb_vs_avg)).title = movementVsAverageTitle(pitch, "ivb");
-      tableCell(row, formatMetric("vaa", pitch.vaa)).title = `Raw VAA at the front of home plate; negative means descending. ${pitch.vaa_pitch_count.toLocaleString("en-US")} of ${pitch.pitch_count.toLocaleString("en-US")} pitches tracked.`;
-      tableCell(row, formatMetric("vaa_adj", pitch.vaa_adj)).title = `VAA minus expected VAA for this pitch type and front-plane height. Positive = flatter; negative = steeper. Frozen 2025 MLB baseline. ${pitch.vaa_adj_pitch_count.toLocaleString("en-US")} of ${pitch.pitch_count.toLocaleString("en-US")} pitches scored.`;
-      tableCell(row, formatMetric("haa", pitch.haa)).title = `Raw HAA at the front of home plate; positive is toward the catcher's right. ${pitch.haa_pitch_count.toLocaleString("en-US")} of ${pitch.pitch_count.toLocaleString("en-US")} pitches tracked.`;
-      tableCell(row, formatMetric("haaaa", pitch.haaaa)).title = `HAA above expected: observed minus expected HAA, adjusted for pitch type, throwing hand, release side and horizontal location. Frozen 2025 MLB baseline; signed like HAA, not a better/worse grade. ${pitch.haaaa_pitch_count.toLocaleString("en-US")} of ${pitch.pitch_count.toLocaleString("en-US")} pitches scored.`;
+      tableCell(row, formatMetric("vaa", pitch.vaa)).title = `Raw VAA at the front of home plate; negative means descending. ${formatCount(pitch.vaa_pitch_count)} of ${formatCount(pitch.pitch_count)} pitches tracked.`;
+      tableCell(row, formatMetric("vaa_adj", pitch.vaa_adj)).title = `VAA minus expected VAA for this pitch type and front-plane height. Positive = flatter; negative = steeper. Frozen 2025 MLB baseline. ${formatCount(pitch.vaa_adj_pitch_count)} of ${formatCount(pitch.pitch_count)} pitches scored.`;
+      tableCell(row, formatMetric("haa", pitch.haa)).title = `Raw HAA at the front of home plate; positive is toward the catcher's right. ${formatCount(pitch.haa_pitch_count)} of ${formatCount(pitch.pitch_count)} pitches tracked.`;
+      tableCell(row, formatMetric("haaaa", pitch.haaaa)).title = `HAA above expected: observed minus expected HAA, adjusted for pitch type, throwing hand, release side and horizontal location. Frozen 2025 MLB baseline; signed like HAA, not a better/worse grade. ${formatCount(pitch.haaaa_pitch_count)} of ${formatCount(pitch.pitch_count)} pitches scored.`;
       tableCell(row, formatMetric("whiff_pct", pitch.whiff_pct));
       tableCell(row, formatMetric("zone_whiff_pct", pitch.zone_whiff_pct)).title = zoneWhiffTitle(pitch);
       tableCell(row, formatMetric("out_of_zone_whiff_pct", pitch.out_of_zone_whiff_pct)).title = zoneWhiffTitle(pitch, "out_of_zone");
-      tableCell(row, formatMetric("swstr_pct", pitch.swstr_pct)).title = `${pitch.swinging_strike_count.toLocaleString("en-US")} swinging strikes / ${pitch.swstr_pitch_count.toLocaleString("en-US")} pitches thrown. Foul tips and bunt attempts are not swinging strikes; automatic calls are not pitches thrown.`;
+      tableCell(row, formatMetric("swstr_pct", pitch.swstr_pct)).title = `${formatCount(pitch.swinging_strike_count)} swinging strikes / ${formatCount(pitch.swstr_pitch_count)} pitches thrown. Foul tips and bunt attempts are not swinging strikes; automatic calls are not pitches thrown.`;
       tableCell(row, formatMetric("putaway_pct", pitch.putaway_pct)).title = putawayTitle(pitch);
       tableCell(row, formatMetric("csw_pct", pitch.csw_pct));
       tableCell(row, formatMetric("zone_pct", pitch.zone_pct));
@@ -664,14 +669,14 @@ if (root) {
       row.append(label);
       tableCell(row, `${b.pitch_name} (${b.pitch_type})`);
       const velocity = tableCell(row, formatNumber(pair.velocity_gap_mph));
-      velocity.title = `Mean velocity gap. ${a.pitch_type}: ${a.velocity_pitch_count.toLocaleString("en-US")} of ${a.pitch_count.toLocaleString("en-US")} pitches; ${b.pitch_type}: ${b.velocity_pitch_count.toLocaleString("en-US")} of ${b.pitch_count.toLocaleString("en-US")} pitches. B minus A: ${signedSeparation(pair.velocity_difference_mph === null ? null : sign * pair.velocity_difference_mph)} mph.`;
-      const coverage = `Joint HB/IVB tracking: ${a.pitch_type} ${a.movement_pitch_count.toLocaleString("en-US")}/${a.pitch_count.toLocaleString("en-US")}; ${b.pitch_type} ${b.movement_pitch_count.toLocaleString("en-US")}/${b.pitch_count.toLocaleString("en-US")}. Differences are B minus A in catcher-perspective coordinates.`;
+      velocity.title = `Mean velocity gap. ${a.pitch_type}: ${formatCount(a.velocity_pitch_count)} of ${formatCount(a.pitch_count)} pitches; ${b.pitch_type}: ${formatCount(b.velocity_pitch_count)} of ${formatCount(b.pitch_count)} pitches. B minus A: ${signedSeparation(pair.velocity_difference_mph === null ? null : sign * pair.velocity_difference_mph)} mph.`;
+      const coverage = `Joint HB/IVB tracking: ${a.pitch_type} ${formatCount(a.movement_pitch_count)}/${formatCount(a.pitch_count)}; ${b.pitch_type} ${formatCount(b.movement_pitch_count)}/${formatCount(b.pitch_count)}. Differences are B minus A in catcher-perspective coordinates.`;
       tableCell(row, signedSeparation(pair.horizontal_difference_inches === null ? null : sign * pair.horizontal_difference_inches)).title = coverage;
       tableCell(row, signedSeparation(pair.vertical_difference_inches === null ? null : sign * pair.vertical_difference_inches)).title = coverage;
       tableCell(row, formatNumber(pair.movement_gap_inches)).title = `Distance between mean movement vectors, not the difference of their magnitudes. ${coverage}`;
-      const sequenceCoverage = `Consecutive ${pair.pitch_a} ↔ ${pair.pitch_b} pitches to the same batter, pooling both directions. ${pair.observed_sequence_pair_count.toLocaleString("en-US")} observed pairs. Filters apply to the second pitch.`;
-      tableCell(row, formatNumber(pair.release_gap_inches)).title = `Mean 3D release-point distance over ${pair.release_pair_count.toLocaleString("en-US")} tracked pairs. ${sequenceCoverage}`;
-      tableCell(row, signedSeparation(pair.late_separation_inches)).title = `Mean plate gap minus tunnel gap over ${pair.late_separation_pair_count.toLocaleString("en-US")} tracked pairs. Tunnel point: 23.8 ft before the front of the plate. Positive: paths spread apart; negative: they converge. Not pure pitch break. ${sequenceCoverage}`;
+      const sequenceCoverage = `Consecutive ${pair.pitch_a} ↔ ${pair.pitch_b} pitches to the same batter, pooling both directions. ${formatCount(pair.observed_sequence_pair_count)} observed pairs. Filters apply to the second pitch.`;
+      tableCell(row, formatNumber(pair.release_gap_inches)).title = `Mean 3D release-point distance over ${formatCount(pair.release_pair_count)} tracked pairs. ${sequenceCoverage}`;
+      tableCell(row, signedSeparation(pair.late_separation_inches)).title = `Mean plate gap minus tunnel gap over ${formatCount(pair.late_separation_pair_count)} tracked pairs. Tunnel point: 23.8 ft before the front of the plate. Positive: paths spread apart; negative: they converge. Not pure pitch break. ${sequenceCoverage}`;
       elements.separationBody.append(row);
     });
     prepareResponsiveRows(elements.separationBody);
@@ -720,15 +725,15 @@ if (root) {
         const percentage = document.createElement("strong");
         percentage.textContent = `${formatNumber(cell.pct)}%`;
         const count = document.createElement("small");
-        count.textContent = `${cell.count.toLocaleString("en-US")} PC`;
-        value.title = `${transition.pitch_name} → ${pitchNames.get(cell.pitch_type)}: ${cell.count.toLocaleString("en-US")} of ${transition.total.toLocaleString("en-US")} observed transitions (${formatNumber(cell.pct)}%). Filters apply to the next pitch.`;
+        count.textContent = `${formatCount(cell.count)} PC`;
+        value.title = `${transition.pitch_name} → ${pitchNames.get(cell.pitch_type)}: ${formatCount(cell.count)} of ${formatCount(transition.total)} observed transitions (${formatNumber(cell.pct)}%). Filters apply to the next pitch.`;
         value.append(percentage, count);
         row.append(value);
       });
 
       const rowTotal = document.createElement("td");
       rowTotal.className = "transition-row-total";
-      rowTotal.textContent = transition.total.toLocaleString("en-US");
+      rowTotal.textContent = formatCount(transition.total);
       rowTotal.title = `Observed consecutive pitches following ${transition.pitch_name} in the filtered sample.`;
       row.append(rowTotal);
       elements.transitionBody.append(row);
@@ -816,8 +821,8 @@ if (root) {
       }
       row.append(heading);
 
-      tableCell(row, pair.pair_count.toLocaleString("en-US")).title =
-        `${pair.pair_count.toLocaleString("en-US")} consecutive, classified pitches. ` +
+      tableCell(row, formatCount(pair.pair_count)).title =
+        `${formatCount(pair.pair_count)} consecutive, classified pitches. ` +
         "The dashboard filters apply to the second pitch.";
       tableCell(row, formatMetric("whiff_pct", pair.whiff_pct)).title =
         `${pair.whiff_count} whiffs / ${pair.swing_count} swings on the second pitch. ` +
@@ -871,7 +876,7 @@ if (root) {
       const title = document.createElement("h3");
       const sample = document.createElement("span");
       title.textContent = split.label.replace(/^vs /, "Vs ");
-      sample.textContent = `${split.pitch_count.toLocaleString("en-US")} pitches · ${split.plate_appearances.toLocaleString("en-US")} PA`;
+      sample.textContent = `${formatCount(split.pitch_count)} pitches · ${formatCount(split.plate_appearances)} PA`;
       heading.append(title, sample);
 
       const metrics = document.createElement("dl");
@@ -925,8 +930,8 @@ if (root) {
         heading.append(note);
       }
       row.append(heading);
-      tableCell(row, Number(trip.pitch_count).toLocaleString("en-US"));
-      tableCell(row, Number(trip.plate_appearances).toLocaleString("en-US"));
+      tableCell(row, formatCount(Number(trip.pitch_count)));
+      tableCell(row, formatCount(Number(trip.plate_appearances)));
       for (const key of [
         "strikeout_pct", "walk_pct", "k_minus_bb_pct", "whiff_pct",
         "xwoba_against", "run_value_per_100",
@@ -941,9 +946,9 @@ if (root) {
         }
         if (key === "run_value_per_100") {
           cell.title = "Runs prevented per 100 physical pitches: "
-            + Number(trip.run_value_pitch_count).toLocaleString("en-US")
+            + formatCount(Number(trip.run_value_pitch_count))
             + " tracked outcomes / "
-            + Number(trip.run_value_denominator).toLocaleString("en-US")
+            + formatCount(Number(trip.run_value_denominator))
             + " eligible pitches.";
         }
       }
@@ -967,7 +972,7 @@ if (root) {
         const name = document.createElement("span");
         name.textContent = trip.label;
         const count = document.createElement("small");
-        count.textContent = Number(trip.pitch_count).toLocaleString("en-US") + " pitches";
+        count.textContent = formatCount(Number(trip.pitch_count)) + " pitches";
         heading.append(name, count);
         elements.ttoMixHead.append(heading);
       }
@@ -1011,7 +1016,7 @@ if (root) {
           const percentage = document.createElement("strong");
           percentage.textContent = formatNumber(usage, 1) + "%";
           const count = document.createElement("small");
-          count.textContent = pitchCount.toLocaleString("en-US") + " pitches";
+          count.textContent = formatCount(pitchCount) + " pitches";
           cell.append(percentage, count);
           row.append(cell);
         }
@@ -1109,11 +1114,11 @@ if (root) {
     elements.teamList.textContent = pitcher.teams.length ? pitcher.teams.join(" / ") : "Team N/A";
     elements.pitcherName.textContent = pitcher.name || `MLB ${pitcher.mlb_id}`;
     elements.coverage.textContent = `${formatDate(sample.first_game_date)} – ${formatDate(sample.last_game_date)}`;
-    elements.samplePitches.textContent = sample.pitches.toLocaleString("en-US");
-    elements.sampleGames.textContent = sample.games.toLocaleString("en-US");
-    elements.samplePa.textContent = sample.plate_appearances.toLocaleString("en-US");
+    elements.samplePitches.textContent = formatCount(sample.pitches);
+    elements.sampleGames.textContent = formatCount(sample.games);
+    elements.samplePa.textContent = formatCount(sample.plate_appearances);
     elements.playerId.textContent = pitcher.mlb_id;
-    elements.summary.textContent = `${sample.pitches.toLocaleString("en-US")} pitches across ${sample.games.toLocaleString("en-US")} games`;
+    elements.summary.textContent = `${formatCount(sample.pitches)} pitches across ${formatCount(sample.games)} ${sample.games === 1 ? "game" : "games"}`;
     renderMetricCards(overall);
     renderArsenal(profile.arsenal);
     renderPitchRoles(profile.pitch_roles, profile.arsenal);
@@ -1150,19 +1155,26 @@ if (root) {
         requestJson(url, controller.signal),
         requestJson(chartsUrl, controller.signal),
       ]);
+      if (state.requestController !== controller || controller.signal.aborted) return;
       if (profileResult.status === "rejected") throw profileResult.reason;
       renderProfile(profileResult.value);
       syncPageUrl(params);
       window.PitchVideo?.setScope(profileResult.value.pitcher.mlb_id, params);
       if (chartsResult.status === "fulfilled") {
-        await window.SavantCharts?.render(chartsResult.value);
+        try {
+          await window.SavantCharts?.render(chartsResult.value);
+        } catch (error) {
+          console.error("Chart rendering failed", error);
+          if (state.requestController === controller) window.SavantCharts?.showError("Some charts could not be rendered for this sample.");
+        }
       } else if (chartsResult.reason.name !== "AbortError") {
         window.SavantCharts?.showError(
           chartsResult.reason.payload?.message || "The chart data could not be loaded.",
         );
       }
     } catch (error) {
-      if (error.name !== "AbortError") {
+      if (state.requestController === controller && error.name !== "AbortError") {
+        console.error("Profile loading or rendering failed", error);
         const title = error.status === 404 ? "No Matching Pitches" : "Profile Unavailable";
         showError(error, title);
       }
