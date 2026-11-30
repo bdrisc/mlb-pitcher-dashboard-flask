@@ -411,13 +411,13 @@ if (root) {
   function xslgTitle(metrics) {
     const scored = metrics.xslg_scored_at_bats || 0;
     const untracked = metrics.xslg_untracked_at_bats || 0;
-    return `Expected slugging against: sum of Savant expected total bases on tracked batted balls divided by ${formatCount(scored)} scored at-bats (tracked contact plus strikeouts). Strikeouts count as zero; walks, HBP and sacrifices are excluded. ${untracked.toLocaleString("en-US")} untracked at-bats were omitted rather than treated as zeros. Lower is better; recalculates with active filters.`;
+    return `Expected slugging against: sum of Savant expected total bases on tracked batted balls divided by ${formatCount(scored)} scored at-bats (tracked contact plus strikeouts). Strikeouts count as zero; walks, HBP and sacrifices are excluded. ${formatCount(untracked)} untracked at-bats were omitted rather than treated as zeros. Lower is better; recalculates with active filters.`;
   }
 
   function xbaTitle(metrics) {
     const scored = metrics.xba_scored_at_bats || 0;
     const untracked = metrics.xba_untracked_at_bats || 0;
-    return `Expected batting average allowed: sum of Statcast hit probabilities on tracked batted balls divided by ${formatCount(scored)} scored at-bats (tracked batted balls plus strikeouts). Strikeouts count as zero. Walks, hit-by-pitches and sacrifices do not count as at-bats. ${untracked.toLocaleString("en-US")} untracked at-bats are omitted instead of treated as zeros. Lower is better; recalculates with active filters.`;
+    return `Expected batting average allowed: sum of Statcast hit probabilities on tracked batted balls divided by ${formatCount(scored)} scored at-bats (tracked batted balls plus strikeouts). Strikeouts count as zero. Walks, hit-by-pitches and sacrifices do not count as at-bats. ${formatCount(untracked)} untracked at-bats are omitted instead of treated as zeros. Lower is better; recalculates with active filters.`;
   }
 
   function wobaTitle(metrics) {
@@ -586,7 +586,7 @@ if (root) {
       pitchCell.append(label);
       row.append(pitchCell);
 
-      tableCell(row, formatCount(Number(pitch.pitch_count)));
+      tableCell(row, formatCount(pitch.pitch_count));
       tableCell(row, formatMetric("usage_pct", pitch.usage_pct), "emphasized-cell");
       tableCell(row, formatMetric("run_value_per_100", pitch.run_value_per_100)).title = runValueTitle(pitch);
       tableCell(row, formatMetric("expected_run_value_per_100", pitch.expected_run_value_per_100)).title = expectedRunValueTitle(pitch);
@@ -930,8 +930,8 @@ if (root) {
         heading.append(note);
       }
       row.append(heading);
-      tableCell(row, formatCount(Number(trip.pitch_count)));
-      tableCell(row, formatCount(Number(trip.plate_appearances)));
+      tableCell(row, formatCount(trip.pitch_count));
+      tableCell(row, formatCount(trip.plate_appearances));
       for (const key of [
         "strikeout_pct", "walk_pct", "k_minus_bb_pct", "whiff_pct",
         "xwoba_against", "run_value_per_100",
@@ -946,9 +946,9 @@ if (root) {
         }
         if (key === "run_value_per_100") {
           cell.title = "Runs prevented per 100 physical pitches: "
-            + formatCount(Number(trip.run_value_pitch_count))
+            + formatCount(trip.run_value_pitch_count)
             + " tracked outcomes / "
-            + formatCount(Number(trip.run_value_denominator))
+            + formatCount(trip.run_value_denominator)
             + " eligible pitches.";
         }
       }
@@ -972,7 +972,7 @@ if (root) {
         const name = document.createElement("span");
         name.textContent = trip.label;
         const count = document.createElement("small");
-        count.textContent = formatCount(Number(trip.pitch_count)) + " pitches";
+        count.textContent = formatCount(trip.pitch_count) + " pitches";
         heading.append(name, count);
         elements.ttoMixHead.append(heading);
       }
