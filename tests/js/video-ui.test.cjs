@@ -130,3 +130,23 @@ test("video is placed between Arsenal Performance and Pitch Type Roles", () => {
   const roles = html.indexOf('id="pitch-roles-heading"');
   assert.ok(arsenal >= 0 && arsenal < video && video < roles);
 });
+
+test("video starts expanded, collapse stops playback and reopen restores selection", async () => {
+  const {get, calls} = harness(true);
+  await flush();
+  get("rows").rows[1].fire("click");
+  await flush();
+  const section = get("section");
+  section.open = false;
+  section.fire("toggle");
+  assert.equal(get("player").hidden, true);
+  section.open = true;
+  section.fire("toggle");
+  await flush();
+  assert.equal(get("position").textContent, "2 of 3");
+  assert.equal(get("player").playCalls, 1);
+  assert.equal(calls.filter(url => !url.endsWith("/clip")).length, 1);
+  const html = read("app/templates/pitch_video.html");
+  assert.match(html, /<details id="pitch-video-section" open>/);
+  assert.doesNotMatch(html, /No video is stored/);
+});

@@ -7,6 +7,7 @@
   const player = el("player");
   let scope = null, page = 1, data = null, selected = -1;
   let listRequest = null, clipRequest = null, generation = 0;
+  let wasOpen = section.open;
 
   function stopClip() {
     clipRequest?.abort();
@@ -44,7 +45,7 @@
       encodeURIComponent(scope.pitcher) + "/videos";
   }
   async function load(auto = false, last = false) {
-    if (!scope) return;
+    if (!scope || !section.open) return;
     listRequest?.abort();
     stopClip();
     data = null;
@@ -91,6 +92,7 @@
         row.insertCell().append(button);
         el("rows").append(row);
       });
+      sizeQueue();
       el("prev-page").disabled = page <= 1;
       el("next-page").disabled = page * result.page_size >= result.linked_pitches;
       select(last ? result.pitches.length - 1 : 0, auto);
@@ -99,6 +101,19 @@
         el("status").textContent = "Video review unavailable. Other dashboard sections still work.";
       }
     }
+  }
+  function sizeQueue() {
+    const rows = Array.from(el("rows").rows).slice(0, 5);
+    const wrap = rows[0]?.closest(".pitch-video-table-wrap");
+    if (!wrap || !rows.length || !section.open) return;
+    const header = wrap.querySelector("thead");
+    const height = (header?.getBoundingClientRect().height || 0) +
+      rows.reduce((total, row) => total + row.getBoundingClientRect().height, 0);
+    if (height > 0) wrap.style.maxHeight = Math.ceil(height + wrap.offsetHeight - wrap.clientHeight) + "px";
+  }
+  if (typeof ResizeObserver !== "undefined") {
+    const queueObserver = new ResizeObserver(sizeQueue);
+    queueObserver.observe(section);
   }
   function formatResult(value) {
     return value ? value.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()) : "—";
@@ -180,8 +195,15 @@
     }
   }
   section.addEventListener("toggle", () => {
-    if (section.open && scope) load();
-    else {
+    if (wasOpen === section.open) return;
+    wasOpen = section.open;
+    if (section.open) {
+      if (!scope) return;
+      if (data && selected >= 0) {
+        sizeQueue();
+        select(selected, false);
+      } else load();
+    } else {
       generation++;
       listRequest?.abort();
       stopClip();
