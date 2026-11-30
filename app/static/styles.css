@@ -2304,7 +2304,7 @@ summary,
 .pitch-video-queue-heading span { color: var(--muted); font-size: .72rem; }
 .pitch-video-table-wrap { overflow: auto; max-height: var(--pitch-queue-height, 238px); border: 1px solid var(--line); border-radius: 8px; }
 .pitch-video-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: center; font-size: .78rem; font-variant-numeric: tabular-nums; }
-.pitch-video-table th, .pitch-video-table td { padding: 8px 10px; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.pitch-video-table th, .pitch-video-table td { padding: 6px 10px; white-space: nowrap; border-bottom: 1px solid var(--line); }
 .pitch-video-table th { position: sticky; top: 0; z-index: 1; color: var(--brand-dark); background: var(--surface-soft); }
 .pitch-video-table tbody tr { cursor: pointer; }
 .pitch-video-table tbody tr:hover { background: #edf6f6; }
@@ -2315,7 +2315,7 @@ summary,
   #pitch-video-section > summary { display: flex; justify-content: space-between; }
   .pitch-video-summary-hint { text-align: right; }
   .pitch-video-navigation, .pitch-video-current { align-items: flex-start; }
-  .pitch-video-table th, .pitch-video-table td { padding: 7px; }
+  .pitch-video-table th, .pitch-video-table td { padding: 5px 7px; }
 }
 
 /* Independent report section disclosure; do not alter any data-driven hidden attributes. */
@@ -2376,10 +2376,15 @@ summary,
   flex: 0 0 auto; max-height: min(var(--theater-queue-height, 128px), 32vh);
   background: #080808; color: #fff; border-color: #343434;
 }
+/* Fullscreen has a fixed viewport. Retain the previous video allocation
+   by leaving the small row-padding savings beneath the compact queue. */
+#pitch-video-review:fullscreen .pitch-video-table-wrap:has(tbody tr) { margin-bottom: 4px; }
+#pitch-video-review:fullscreen .pitch-video-table-wrap:has(tbody tr:nth-child(2)) { margin-bottom: 6px; }
+#pitch-video-review:fullscreen .pitch-video-table-wrap:has(tbody tr:nth-child(3)) { margin-bottom: 8px; }
 #pitch-video-review:fullscreen .pitch-video-table { color: #fff; font-size: .72rem; }
 #pitch-video-review:fullscreen .pitch-video-table th,
 #pitch-video-review:fullscreen .pitch-video-table td {
-  padding: 3px 8px; line-height: 1.25; border-color: #292929; background: #080808; color: #fff;
+  padding: 2px 8px; line-height: 1.25; border-color: #292929; background: #080808; color: #fff;
 }
 #pitch-video-review:fullscreen .pitch-video-table th { background: #161616; }
 #pitch-video-review:fullscreen .pitch-video-table tbody tr:hover td { background: #181818; }
