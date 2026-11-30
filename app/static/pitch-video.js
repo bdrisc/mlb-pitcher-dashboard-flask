@@ -39,7 +39,7 @@
     return root.dataset.pitchersUrl.replace(/\/$/, "") + "/" +
       encodeURIComponent(scope.pitcher) + "/videos";
   }
-  async function load(auto = false) {
+  async function load(auto = false, last = false) {
     if (!scope) return;
     listRequest?.abort();
     stopClip();
@@ -83,7 +83,7 @@
       });
       el("prev-page").disabled = page <= 1;
       el("next-page").disabled = page * result.page_size >= result.linked_pitches;
-      select(0, auto);
+      select(last ? result.pitches.length - 1 : 0, auto);
     } catch (error) {
       if (token === generation && error.name !== "AbortError") {
         el("status").textContent = "Video review unavailable. Other dashboard sections still work.";
@@ -158,7 +158,7 @@
   el("outcome").addEventListener("change", () => { page = 1; load(); });
   el("prev").addEventListener("click", () => {
     if (selected > 0) select(selected - 1, false);
-    else if (page > 1) { page--; load(); }
+    else if (page > 1) { page--; load(false, true); }
   });
   el("next").addEventListener("click", () => next());
   el("prev-page").addEventListener("click", () => { if (page > 1) { page--; load(); } });
