@@ -2242,26 +2242,177 @@ summary,
 .pitch-roles-legend i { display: inline-block; width: 1rem; height: .65rem; border-radius: .15rem; }
 
 
-/* Video review is lazy-loaded and isolated from the statistical report. */
-#pitch-video-section > summary { cursor: pointer; }
-.pitch-video-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.pitch-video-stage { padding: 12px 0; }
-.pitch-video-stage video { width: min(100%, 860px); max-height: 65vh; background: #111; }
-.pitch-video-stage:fullscreen { background: #111; color: white; padding: 16px; }
-.pitch-video-stage:fullscreen video { width: 100%; max-height: 80vh; }
-.pitch-video-stage [hidden], #pitch-video-review[hidden] { display: none !important; }
-.pitch-video-table-wrap { overflow-x: auto; max-height: 420px; }
-.pitch-video-table { width: 100%; border-collapse: collapse; text-align: left; }
-.pitch-video-table th, .pitch-video-table td { padding: 8px; white-space: nowrap; }
-.pitch-video-table th { position: sticky; top: 0; background: var(--surface, #fff); }
-.pitch-video-selected { outline: 2px solid #4385c2; outline-offset: -2px; }
-
-/* Keep local playback centered and selection visible in the pitch queue. */
-#pitch-video-section .pitch-video-stage video:not([hidden]) {
-  display: block;
-  margin: 0 auto 16px;
+/* Video review uses the same compact, teal dashboard design system. */
+.pitch-video-section[hidden] { display: none !important; }
+#pitch-video-section > summary {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 12px; cursor: pointer; list-style: none; margin: 0;
 }
-.pitch-video-stage:fullscreen video:not([hidden]) { margin: 0 auto; }
-.pitch-video-selected { background: rgba(67, 133, 194, 0.12); }
-#pitch-video-section .pitch-video-controls .field { min-width: 160px; }
-section[aria-labelledby="pitch-video-heading"][hidden] { display: none !important; }
+#pitch-video-section > summary::-webkit-details-marker { display: none; }
+#pitch-video-section > summary h2 { grid-column: 2; text-align: center; }
+.pitch-video-summary-hint { grid-column: 3; justify-self: end; color: var(--muted); font-size: .75rem; }
+.pitch-video-chevron { color: var(--brand); font-size: 1rem; display: inline-block; margin-left: 6px; }
+#pitch-video-section[open] .pitch-video-chevron { transform: rotate(180deg); }
+#pitch-video-section[open] > summary { margin-bottom: 14px; }
+.pitch-video-controls, .pitch-video-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pitch-video-filterbar { border-bottom: 1px solid var(--line); padding-bottom: 10px; justify-content: space-between; }
+.pitch-video-filterbar .field { min-width: 160px; }
+#pitch-video-status, #pitch-video-message { color: var(--muted); font-size: .75rem; margin: 0; }
+.pitch-video-stage { padding: 12px; margin: 12px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft); }
+.pitch-video-stage video { width: min(100%, 860px); max-height: 65vh; background: #111; border-radius: 6px; }
+#pitch-video-section .pitch-video-stage video:not([hidden]) { display: block; margin: 0 auto 12px; }
+/* Keep controls out of the summary's interactive area; on wide screens,
+   use the unused left and right sides of the heading itself. */
+#pitch-video-section.is-compact-header { position: relative; }
+#pitch-video-section.is-compact-header[open] > summary { margin-bottom: 4px; }
+#pitch-video-section.is-compact-header > .pitch-video-filterbar {
+  border: 0; padding-bottom: 0; gap: 6px;
+}
+#pitch-video-section.is-compact-header .pitch-video-filterbar .field {
+  display: flex; align-items: center; min-width: 0; gap: 8px;
+}
+#pitch-video-section.is-compact-header .pitch-video-filterbar select {
+  min-height: 32px; width: auto; min-width: 140px; padding: 4px 8px;
+}
+#pitch-video-section.is-compact-header #pitch-video-review:not(:fullscreen) video {
+  width: min(100%, calc(860px + var(--video-header-space, 0px) * var(--video-aspect, 1.777778)));
+  max-height: calc(65vh + var(--video-header-space, 0px));
+  object-fit: contain;
+}
+@media (min-width: 1100px) {
+  #pitch-video-section.is-compact-header[open] > summary { min-height: 34px; margin-bottom: 0; }
+  #pitch-video-section.is-compact-header[open] > .pitch-video-filterbar {
+    position: absolute; top: 0; left: 0; right: 94px; min-height: 34px;
+    flex-wrap: nowrap; pointer-events: none;
+  }
+  #pitch-video-section.is-compact-header .pitch-video-filterbar .field { pointer-events: auto; }
+  #pitch-video-section.is-compact-header #pitch-video-status {
+    max-width: calc(50% - 60px); text-align: right;
+  }
+}
+
+.pitch-video-current { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.pitch-video-eyebrow { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .055em; color: var(--muted); }
+#pitch-video-description { margin: 4px 0 0; font-size: .9rem; font-weight: 700; }
+#pitch-video-message:not(:empty) { margin-top: 8px; }
+.pitch-video-navigation { justify-content: space-between; padding-bottom: 10px; }
+#pitch-video-position { font-size: .8rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+#pitch-video-section .button { min-height: 32px; padding: 6px 10px; font-size: .75rem; }
+#pitch-video-section button:disabled { opacity: .45; cursor: default; text-decoration: none; }
+.pitch-video-queue-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 7px; }
+.pitch-video-queue-heading h3 { font-size: .9rem; margin: 0; }
+.pitch-video-queue-heading span { color: var(--muted); font-size: .72rem; }
+.pitch-video-table-wrap { overflow: auto; max-height: var(--pitch-queue-height, 238px); border: 1px solid var(--line); border-radius: 8px; }
+.pitch-video-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: center; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.pitch-video-table th, .pitch-video-table td { padding: 6px 10px; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.pitch-video-table th { position: sticky; top: 0; z-index: 1; color: var(--brand-dark); background: var(--surface-soft); }
+.pitch-video-table tbody tr { cursor: pointer; }
+.pitch-video-table tbody tr:hover { background: #edf6f6; }
+.pitch-video-table tbody tr.pitch-video-selected { background: #d9f0ef; box-shadow: inset 3px 0 var(--brand); }
+.pitch-video-table tbody tr.pitch-video-selected td { font-weight: 700; }
+.pitch-video-table button[aria-pressed="true"] { color: var(--brand-dark); }
+@media (max-width: 800px) {
+  #pitch-video-section > summary { display: flex; justify-content: space-between; }
+  .pitch-video-summary-hint { text-align: right; }
+  .pitch-video-navigation, .pitch-video-current { align-items: flex-start; }
+  .pitch-video-table th, .pitch-video-table td { padding: 5px 7px; }
+}
+
+/* Independent report section disclosure; do not alter any data-driven hidden attributes. */
+#profile-content > .dashboard-section:not(.pitch-video-section) { position: relative; }
+#profile-content > .dashboard-section.has-section-toggle > .section-heading { padding-inline: 38px; }
+.dashboard-section .section-toggle {
+  position: absolute; top: 12px; right: 12px; width: 28px; height: 28px;
+  display: grid; place-items: center; border: 1px solid var(--line);
+  background: var(--surface); color: var(--brand); border-radius: 6px;
+  font-size: 16px; font-weight: 800; line-height: 1; cursor: pointer;
+}
+.dashboard-section .section-toggle:hover { background: var(--surface-soft); border-color: var(--brand); }
+#profile-content > .dashboard-section.is-collapsed > :not(.section-heading):not(.section-toggle) { display: none !important; }
+#profile-content > .dashboard-section.is-collapsed > .section-heading { display: flex; justify-content: center; margin: 0; }
+#profile-content > .dashboard-section.is-collapsed > .section-heading > :not(:first-child) { display: none !important; }
+#profile-content > .dashboard-section.is-collapsed, .pitch-video-section:has(details:not([open])) { padding-block: 12px; }
+#pitch-video-section[open] .pitch-video-closed-label,
+#pitch-video-section:not([open]) .pitch-video-open-label { display: none; }
+@media (max-width: 800px) {
+  #profile-content > .dashboard-section.has-section-toggle > .section-heading { padding-inline: 30px; }
+}
+
+/* Theater mode uses the original player and queue, not a second copy. */
+.pitch-video-type { font-weight: 700; }
+#pitch-video-review:fullscreen {
+  display: flex; flex-direction: column; gap: 3px; padding: clamp(6px, 0.7vw, 12px);
+  width: 100%; height: 100%; box-sizing: border-box; overflow: auto;
+  background: #111; color: #f4f6f8;
+}
+#pitch-video-review:fullscreen .pitch-video-stage {
+  display: flex; flex-direction: column; flex: 1 1 0; min-height: 180px;
+  padding: 0; margin: 0; background: transparent; border: 0;
+}
+#pitch-video-review:fullscreen .pitch-video-stage video:not([hidden]) {
+  flex: 1 1 0; min-height: 0; height: 0; width: 100%; max-height: none;
+  object-fit: contain; margin: 0 auto 3px;
+}
+#pitch-video-review:fullscreen .pitch-video-current { flex: 0 0 auto; gap: 6px; }
+#pitch-video-review:fullscreen .pitch-video-current > div:first-child {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px;
+}
+#pitch-video-review:fullscreen #pitch-video-description { margin: 0; font-size: .8rem; }
+#pitch-video-review:fullscreen .pitch-video-eyebrow { font-size: .65rem; }
+#pitch-video-review:fullscreen .pitch-video-actions { gap: 6px; }
+#pitch-video-review:fullscreen .pitch-video-actions .button {
+  min-height: 25px; padding: 3px 8px; font-size: .7rem;
+}
+#pitch-video-review:fullscreen .pitch-video-actions .text-button { padding: 3px 0; }
+#pitch-video-review:fullscreen #pitch-video-message:not(:empty) { margin-top: 3px; }
+#pitch-video-review:fullscreen .pitch-video-eyebrow,
+#pitch-video-review:fullscreen #pitch-video-message,
+#pitch-video-review:fullscreen #pitch-video-position,
+#pitch-video-review:fullscreen .pitch-video-queue-heading span { color: #cbd5e1; }
+#pitch-video-review:fullscreen .pitch-video-navigation { padding: 0; flex: 0 0 auto; }
+#pitch-video-review:fullscreen .pitch-video-queue-heading { margin: 0; flex: 0 0 auto; }
+#pitch-video-review:fullscreen .pitch-video-queue-heading h3 { font-size: .78rem; }
+#pitch-video-review:fullscreen .pitch-video-table-wrap {
+  flex: 0 0 auto; max-height: min(var(--theater-queue-height, 128px), 32vh);
+  background: #080808; color: #fff; border-color: #343434;
+}
+/* Fullscreen has a fixed viewport. Retain the previous video allocation
+   by leaving the small row-padding savings beneath the compact queue. */
+#pitch-video-review:fullscreen .pitch-video-table-wrap:has(tbody tr) { margin-bottom: 4px; }
+#pitch-video-review:fullscreen .pitch-video-table-wrap:has(tbody tr:nth-child(2)) { margin-bottom: 6px; }
+#pitch-video-review:fullscreen .pitch-video-table-wrap:has(tbody tr:nth-child(3)) { margin-bottom: 8px; }
+#pitch-video-review:fullscreen .pitch-video-table { color: #fff; font-size: .72rem; }
+#pitch-video-review:fullscreen .pitch-video-table th,
+#pitch-video-review:fullscreen .pitch-video-table td {
+  padding: 2px 8px; line-height: 1.25; border-color: #292929; background: #080808; color: #fff;
+}
+#pitch-video-review:fullscreen .pitch-video-table th { background: #161616; }
+#pitch-video-review:fullscreen .pitch-video-table tbody tr:hover td { background: #181818; }
+#pitch-video-review:fullscreen .pitch-video-table tbody tr.pitch-video-selected td { background: #173638; }
+#pitch-video-review:fullscreen .pitch-video-table button { color: #fff; padding: 3px 0; font-size: .7rem; }
+#pitch-video-review:fullscreen .pitch-video-type { color: #fff !important; }
+#pitch-video-review:fullscreen .pitch-video-type::before {
+  content: ""; display: inline-block; width: .55rem; height: .55rem; margin-right: .35rem;
+  border-radius: 50%; background: var(--pitch-type-color, #64748b); vertical-align: baseline;
+}
+#pitch-video-review:fullscreen .pitch-video-navigation .text-button { color: #9edddc; }
+@media (max-height: 540px) {
+  #pitch-video-review:fullscreen .pitch-video-stage { min-height: 140px; }
+  #pitch-video-review:fullscreen .pitch-video-table-wrap { max-height: min(var(--theater-queue-height, 128px), 26vh); }
+}
+
+/* Match the hitter report's clean, compact, left-aligned identity header. */
+#savant-app .profile-hero {
+  padding: 16px 20px; border-radius: 10px; gap: 16px;
+  box-shadow: 0 8px 24px rgba(11, 36, 56, 0.11);
+}
+#savant-app .player-identity { gap: 12px; width: 100%; }
+#savant-app .identity-flags { justify-content: flex-start; gap: 8px; margin-bottom: 7px; }
+#savant-app .identity-flags span { padding: 4px 8px; font-size: .67rem; }
+#savant-app .player-identity h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); }
+#savant-app .player-identity p { margin: 5px 0 0; color: rgba(255, 255, 255, .82); }
+#savant-app .pitcher-sample-line { font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  #savant-app .profile-hero { padding: 14px; }
+  #savant-app .player-identity h2 { white-space: normal; overflow-wrap: anywhere; }
+}

@@ -271,7 +271,7 @@
       const name = document.createElement("h3");
       name.textContent = `${pitch.pitch_name} (${pitch.pitch_type})`;
       const total = document.createElement("span");
-      total.textContent = `${pitch.pitch_count.toLocaleString("en-US")} PC`;
+      total.textContent = `${formatCount(pitch.pitch_count)} PC`;
       heading.append(name, total);
       row.append(heading);
 
@@ -290,7 +290,7 @@
         const batterSide = document.createElement("strong");
         batterSide.textContent = side === "R" ? "RHH" : "LHH";
         const sample = document.createElement("small");
-        sample.textContent = `${count.toLocaleString("en-US")} pitches`;
+        sample.textContent = `${formatCount(count)} pitches`;
         caption.append(batterSide, sample);
         wrapper.append(caption);
 
@@ -410,6 +410,11 @@
     ["Middle / Left", "Middle / Middle", "Middle / Right"],
     ["High / Left", "High / Middle", "High / Right"],
   ];
+
+  // Missing optional coverage is unknown, not zero. Keep narrow samples renderable.
+  function formatCount(value) {
+    return value == null || !Number.isFinite(Number(value)) ? "—" : Number(value).toLocaleString("en-US");
+  }
 
   function locationNumber(value, metric) {
     if (value === null) return "—";
@@ -537,7 +542,7 @@
         const value = document.createElement("strong");
         value.textContent = locationNumber(player.value, metric);
         const count = document.createElement("span");
-        count.textContent = "n=" + player.count.toLocaleString("en-US");
+        count.textContent = "n=" + formatCount(player.count);
         cell.append(value, count);
         if (!comparable) {
           const flag = document.createElement("small");
@@ -644,7 +649,7 @@
       const name = document.createElement("h3");
       name.textContent = `${pitch.pitch_name} (${pitch.pitch_type})`;
       const sample = document.createElement("span");
-      sample.textContent = `${pitch.pitch_count.toLocaleString("en-US")} PC`;
+      sample.textContent = `${formatCount(pitch.pitch_count)} PC`;
       heading.append(name, sample);
 
       const container = document.createElement("div");

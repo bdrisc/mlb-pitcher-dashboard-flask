@@ -346,7 +346,7 @@ def test_savant_card_javascript_is_served_as_a_static_asset(client):
     assert b"ttoMixHead: document.querySelector" in response.data
     assert b"ttoMixBody: document.querySelector" in response.data
     assert b'percentage.textContent = formatNumber(usage, 1) + "%";' in response.data
-    assert b"count.textContent = pitchCount.toLocaleString" in response.data
+    assert b"count.textContent = formatCount(pitchCount)" in response.data
     assert b"elements.ttoMixRows" not in response.data
     assert b"function selectTtoView(view)" in response.data
     assert b"renderTtoSplits(profile.times_through_order_splits)" in response.data
@@ -389,9 +389,9 @@ def test_savant_card_javascript_is_served_as_a_static_asset(client):
         b'formatMetric("avg_effective_velocity"'
     )
     assert b'formatMetric("spin_efficiency_pct"' in response.data
-    assert response.data.index(b"tableCell(row, Number(pitch.pitch_count)") < response.data.index(
-        b'tableCell(row, formatMetric("usage_pct"'
-    )
+    assert response.data.index(
+        b"tableCell(row, formatCount(pitch.pitch_count))"
+    ) < response.data.index(b'tableCell(row, formatMetric("usage_pct"')
     assert response.data.index(
         b'tableCell(row, formatMetric("horizontal_break"'
     ) < response.data.index(b'tableCell(row, formatMetric("avg_release_height"')

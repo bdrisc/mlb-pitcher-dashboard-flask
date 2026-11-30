@@ -146,6 +146,7 @@ def video_page(pitcher_id, filters, page: int, outcome: str = "") -> dict:
                     "game_date": row.game_date.isoformat(),
                     "inning": row.inning,
                     "pitch_type": row.pitch_name or row.pitch_type,
+                    "pitch_type_code": row.pitch_type,
                     "velocity": row.velocity,
                     "count": f"{row.balls}-{row.strikes}",
                     "batter_side": row.batter_side,

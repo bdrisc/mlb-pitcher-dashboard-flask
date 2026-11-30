@@ -50,6 +50,8 @@ jobs:
         run: python -m ruff check .
       - name: Check formatting
         run: python -m ruff format --check . || (python -m ruff format --diff .; exit 1)
+      - name: Run browser logic tests
+        run: node --test tests/js/*.test.cjs
       - name: Run test suite
         run: python -m pytest
       - name: Apply PostgreSQL migrations
