@@ -40,7 +40,7 @@ def official_play_id(url: str) -> str:
     """Accept only canonical, official pitch-page URLs."""
     if not url.startswith(SAVANT):
         raise ValueError("Noncanonical official video link")
-    value = url[len(SAVANT):]
+    value = url[len(SAVANT) :]
     if not PLAY_ID.fullmatch(value):
         raise ValueError("Invalid play ID")
     return value.lower()
@@ -72,7 +72,8 @@ def read_links(pitcher_id: int) -> dict | None:
                 pitch_id: (game_pk, pitcher, batter, play_id)
                 for pitch_id, game_pk, pitcher, batter, play_id in conn.execute(
                     "SELECT pitch_id, game_pk, pitcher_id, batter_id, play_id "
-                    "FROM links WHERE pitcher_id = ?", (pitcher_id,),
+                    "FROM links WHERE pitcher_id = ?",
+                    (pitcher_id,),
                 )
                 if PLAY_ID.fullmatch(play_id)
             }
@@ -112,12 +113,26 @@ def video_page(pitcher_id, filters, page: int, outcome: str = "") -> dict:
 
     rows = db.session.execute(
         select(
-            Pitch.pitch_id, Pitch.game_pk, Pitch.pitcher_id, Pitch.batter_id,
-            Game.game_date, Pitch.inning, Pitch.at_bat_number, Pitch.pitch_number,
-            Pitch.pitch_type, Pitch.pitch_name, Pitch.velocity, Pitch.balls,
-            Pitch.strikes, Pitch.batter_side, Pitch.description, Pitch.events,
-            Pitch.plate_x, Pitch.plate_z,
-        ).join(Game, Game.game_pk == Pitch.game_pk)
+            Pitch.pitch_id,
+            Pitch.game_pk,
+            Pitch.pitcher_id,
+            Pitch.batter_id,
+            Game.game_date,
+            Pitch.inning,
+            Pitch.at_bat_number,
+            Pitch.pitch_number,
+            Pitch.pitch_type,
+            Pitch.pitch_name,
+            Pitch.velocity,
+            Pitch.balls,
+            Pitch.strikes,
+            Pitch.batter_side,
+            Pitch.description,
+            Pitch.events,
+            Pitch.plate_x,
+            Pitch.plate_z,
+        )
+        .join(Game, Game.game_pk == Pitch.game_pk)
         .where(*conditions)
         .order_by(Game.game_date, Pitch.game_pk, Pitch.at_bat_number, Pitch.pitch_number)
     ).all()
@@ -125,20 +140,22 @@ def video_page(pitcher_id, filters, page: int, outcome: str = "") -> dict:
     for row in rows:
         play_id = matching_link(row, links or {})
         if play_id:
-            matched.append({
-                "pitch_id": row.pitch_id,
-                "game_date": row.game_date.isoformat(),
-                "inning": row.inning,
-                "pitch_type": row.pitch_name or row.pitch_type,
-                "velocity": row.velocity,
-                "count": f"{row.balls}-{row.strikes}",
-                "batter_side": row.batter_side,
-                "description": row.description,
-                "events": row.events,
-                "plate_x": row.plate_x,
-                "plate_z": row.plate_z,
-                "video_url": SAVANT + play_id,
-            })
+            matched.append(
+                {
+                    "pitch_id": row.pitch_id,
+                    "game_date": row.game_date.isoformat(),
+                    "inning": row.inning,
+                    "pitch_type": row.pitch_name or row.pitch_type,
+                    "velocity": row.velocity,
+                    "count": f"{row.balls}-{row.strikes}",
+                    "batter_side": row.batter_side,
+                    "description": row.description,
+                    "events": row.events,
+                    "plate_x": row.plate_x,
+                    "plate_z": row.plate_z,
+                    "video_url": SAVANT + play_id,
+                }
+            )
     start = (page - 1) * PAGE_SIZE
     return {
         "index_ready": links is not None,
@@ -147,7 +164,7 @@ def video_page(pitcher_id, filters, page: int, outcome: str = "") -> dict:
         "linked_pitches": len(matched),
         "page": page,
         "page_size": PAGE_SIZE,
-        "pitches": matched[start:start + PAGE_SIZE],
+        "pitches": matched[start : start + PAGE_SIZE],
     }
 
 

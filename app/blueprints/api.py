@@ -240,7 +240,11 @@ def pitcher_videos(pitcher_id: int):
     if len(page_values) > 1 or not 1 <= page <= 10000:
         return jsonify({"message": "Invalid page"}), 400
     if len(outcome_values) > 1 or outcome not in {
-        "", "whiff", "hard_contact", "home_run", "called_strike",
+        "",
+        "whiff",
+        "hard_contact",
+        "home_run",
+        "called_strike",
     }:
         return jsonify({"message": "Invalid outcome"}), 400
     filters = parse_pitch_filters(args, forbidden=frozenset({"pitcher"}))
@@ -253,8 +257,9 @@ def pitcher_video_clip(pitcher_id: int, pitch_id: str):
         return jsonify({"message": "Inline video is unavailable"}), 404
     links = video_review.read_links(pitcher_id) or {}
     row = db.session.execute(
-        select(Pitch.pitch_id, Pitch.game_pk, Pitch.pitcher_id, Pitch.batter_id)
-        .where(Pitch.pitch_id == pitch_id, Pitch.pitcher_id == pitcher_id)
+        select(Pitch.pitch_id, Pitch.game_pk, Pitch.pitcher_id, Pitch.batter_id).where(
+            Pitch.pitch_id == pitch_id, Pitch.pitcher_id == pitcher_id
+        )
     ).one_or_none()
     play_id = video_review.matching_link(row, links) if row else None
     if not play_id:

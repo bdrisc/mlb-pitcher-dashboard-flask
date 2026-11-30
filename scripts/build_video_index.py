@@ -33,7 +33,8 @@ def build_index(engine, paths, destination: Path, scope: str) -> dict:
             if scope == "public":
                 seasons = source.execute(
                     select(Game.season, func.count(func.distinct(Pitch.pitcher_id)))
-                    .join(Pitch, Pitch.game_pk == Game.game_pk).group_by(Game.season)
+                    .join(Pitch, Pitch.game_pk == Game.game_pk)
+                    .group_by(Game.season)
                 ).all()
                 if len(seasons) != 1 or seasons[0][0] != 2026 or seasons[0][1] != 50:
                     raise ValueError("Public scope must be the reviewed 50-pitcher 2026 database")
@@ -46,8 +47,9 @@ def build_index(engine, paths, destination: Path, scope: str) -> dict:
                 stored = {
                     row.pitch_id: (row.game_pk, row.pitcher_id, row.batter_id)
                     for row in source.execute(
-                        select(Pitch.pitch_id, Pitch.game_pk, Pitch.pitcher_id, Pitch.batter_id)
-                        .where(Pitch.pitch_id.in_(list(batch)))
+                        select(
+                            Pitch.pitch_id, Pitch.game_pk, Pitch.pitcher_id, Pitch.batter_id
+                        ).where(Pitch.pitch_id.in_(list(batch)))
                     )
                 }
                 for pitch_id, identity in batch.items():
@@ -58,7 +60,8 @@ def build_index(engine, paths, destination: Path, scope: str) -> dict:
                         raise ValueError(f"Dashboard identity mismatch: {pitch_id}")
                     old = target.execute(
                         "SELECT game_pk, pitcher_id, batter_id, play_id FROM links "
-                        "WHERE pitch_id = ?", (pitch_id,),
+                        "WHERE pitch_id = ?",
+                        (pitch_id,),
                     ).fetchone()
                     if old:
                         if old != identity:
@@ -81,7 +84,9 @@ def build_index(engine, paths, destination: Path, scope: str) -> dict:
                         counts["source_rows"] += 1
                         pitch_id = row["pitch_id"]
                         identity = (
-                            int(row["game_pk"]), int(row["pitcher"]), int(row["batter"]),
+                            int(row["game_pk"]),
+                            int(row["pitcher"]),
+                            int(row["batter"]),
                             official_play_id(row["video_url"]),
                         )
                         if pitch_id in batch:
