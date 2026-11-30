@@ -143,6 +143,7 @@ def test_index_import_and_filtered_review(client, app, tmp_path, monkeypatch):
     assert response.status_code == 200
     assert response.json["matching_pitches"] == response.json["linked_pitches"] == 1
     assert response.json["pitches"][0]["pitch_id"] == "1_1_2"
+    assert response.json["pitches"][0]["pitch_type_code"] == "SL"
     assert response.json["inline_enabled"] is True
     assert client.get("/api/v1/pitchers/2/videos?season=2025").json["linked_pitches"] == 0
     assert client.get("/api/v1/pitchers/2/videos?batter_side=L").json["linked_pitches"] == 0

@@ -15,6 +15,7 @@ class Element {
     this.children = [];
     this.listeners = {};
     this.attributes = {};
+    this.style = {};
     this.classes = new Set();
     this.classList = { toggle: (key, on) => on ? this.classes.add(key) : this.classes.delete(key) };
     this.playCalls = 0;
@@ -37,7 +38,7 @@ class Element {
 }
 function pitch(n) {
   return { pitch_id: String(n), game_date: "2026-09-09", inning: 1,
-    pitch_type: "Fastball", velocity: 95, count: "0-0", batter_side: "R",
+    pitch_type: n === 2 ? "Slider" : "Fastball", pitch_type_code: n === 2 ? "SL" : "FF", velocity: 95, count: "0-0", batter_side: "R",
     description: "called_strike", video_url: "https://baseballsavant.mlb.com/sporty-videos?playId=" + n };
 }
 function harness(inline) {
@@ -49,8 +50,14 @@ function harness(inline) {
   el("pitch-video-section").outer = new Element();
   el("savant-app").dataset = { pitchersUrl: "/api/v1/pitchers" };
   const calls = [];
-  const context = { window: {}, URL, URLSearchParams, AbortController,
-    document: { getElementById: el, createElement: () => new Element() },
+  const document = { getElementById: el, createElement: () => new Element(), fullscreenElement: null,
+    listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; },
+    async exitFullscreen() { this.fullscreenElement = null; this.listeners.fullscreenchange?.(); },
+  };
+  el("pitch-video-review").requestFullscreen = async () => {
+    document.fullscreenElement = el("pitch-video-review"); document.listeners.fullscreenchange?.();
+  };
+  const context = { window: {}, URL, URLSearchParams, AbortController, document,
     fetch: async url => {
       calls.push(url);
       if (url.endsWith("/clip")) {
@@ -67,7 +74,7 @@ function harness(inline) {
   vm.runInNewContext(read("app/static/pitch-video.js"), context);
   const get = id => el("pitch-video-" + id);
   context.window.PitchVideo.setScope(2, new URLSearchParams("season=2026&date_from=2026-09-09"));
-  return { get, calls, api: context.window.PitchVideo };
+  return { get, calls, api: context.window.PitchVideo, document };
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
@@ -149,4 +156,32 @@ test("video starts expanded, collapse stops playback and reopen restores selecti
   const html = read("app/templates/pitch_video.html");
   assert.match(html, /<details id="pitch-video-section" open>/);
   assert.doesNotMatch(html, /No video is stored/);
+});
+
+test("theater mode keeps the real queue and player together through selection and page changes", async () => {
+  const {get, document} = harness(true);
+  await flush();
+  assert.equal(get("rows").rows[0].children[2].style.color, "#d7263d");
+  assert.equal(get("rows").rows[1].children[2].style.color, "#2f6fed");
+  get("fullscreen").fire("click");
+  await flush();
+  assert.equal(document.fullscreenElement, get("review"));
+  assert.equal(get("fullscreen").textContent, "Exit Theater Mode");
+  get("rows").rows[1].fire("click");
+  await flush();
+  get("player").ended = true;
+  get("player").fire("ended");
+  await flush();
+  assert.equal(document.fullscreenElement, get("review"));
+  assert.equal(get("review").hidden, false);
+  assert.equal(get("position").textContent, "3 of 3");
+  get("fullscreen").fire("click");
+  await flush();
+  assert.equal(document.fullscreenElement, null);
+  assert.equal(get("fullscreen").textContent, "Theater Mode");
+  assert.equal(get("position").textContent, "3 of 3");
+});
+test("video pitch colors match the arsenal palette exactly", () => {
+  const palette = source => source.match(/const pitchColors = \{[\s\S]*?\n  \};/)[0];
+  assert.equal(palette(read("app/static/pitch-video.js")), palette(read("app/static/savant-card.js")));
 });

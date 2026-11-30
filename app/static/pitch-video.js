@@ -5,6 +5,23 @@
   if (!section) return;
   const root = document.getElementById("savant-app");
   const player = el("player");
+  const review = el("review");
+  const theaterButton = el("fullscreen");
+  const inTheater = () => document.fullscreenElement === review;
+  // Exact pitch palette used in Arsenal Performance and the dashboard charts.
+  const pitchColors = {
+    FF: "#d7263d",
+    FA: "#d7263d",
+    SI: "#f28e2b",
+    FC: "#8f2d56",
+    SL: "#2f6fed",
+    ST: "#6f52c7",
+    SV: "#8257e5",
+    CU: "#19a974",
+    KC: "#178f6b",
+    CH: "#e0a100",
+    FS: "#00a6a6",
+  };
   let scope = null, page = 1, data = null, selected = -1;
   let listRequest = null, clipRequest = null, generation = 0;
   let wasOpen = section.open;
@@ -15,12 +32,13 @@
     player.removeAttribute("src");
     player.load();
     player.hidden = true;
-    el("fullscreen").hidden = true;
     el("message").textContent = "";
   }
   function clear() {
     generation++;
     listRequest?.abort();
+    if (inTheater()) void document.exitFullscreen().catch(() => {});
+    theaterButton.hidden = true;
     stopClip();
     scope = null;
     data = null;
@@ -53,8 +71,12 @@
     const token = ++generation;
     const controller = new AbortController();
     listRequest = controller;
-    el("review").hidden = true;
+    review.hidden = !inTheater();
+    el("rows").replaceChildren();
+    el("link").removeAttribute("href");
+    for (const id of ["prev", "next", "prev-page", "next-page"]) el(id).disabled = true;
     el("status").textContent = "Loading linked pitches…";
+    if (inTheater()) el("message").textContent = "Loading linked pitches…";
     const params = new URLSearchParams(scope.params);
     params.set("page", String(page));
     params.set("outcome", el("outcome").value);
@@ -69,16 +91,24 @@
           result.matching_pitches.toLocaleString() + " matching pitches"
         : "Video index is not installed for this version. Analytics are unchanged.";
       el("rows").replaceChildren();
-      if (!result.pitches.length) return;
-      el("review").hidden = false;
+      theaterButton.hidden = !result.inline_enabled;
+      if (!result.pitches.length) {
+        if (inTheater()) el("message").textContent = "No linked pitches in this sample.";
+        return;
+      }
+      review.hidden = false;
       result.pitches.forEach((pitch, index) => {
         const row = document.createElement("tr");
         const values = [pitch.game_date, pitch.inning, pitch.pitch_type,
           pitch.velocity == null ? "—" : pitch.velocity.toFixed(1), pitch.count,
           pitch.batter_side, formatResult(pitch.events || pitch.description)];
-        values.forEach((value) => {
+        values.forEach((value, column) => {
           const cell = row.insertCell();
           cell.textContent = value ?? "—";
+          if (column === 2) {
+            cell.className = "pitch-video-type";
+            cell.style.color = pitchColors[pitch.pitch_type_code] || "#64748b";
+          }
         });
         const button = document.createElement("button");
         button.type = "button";
@@ -99,6 +129,7 @@
     } catch (error) {
       if (token === generation && error.name !== "AbortError") {
         el("status").textContent = "Video review unavailable. Other dashboard sections still work.";
+        if (inTheater()) el("message").textContent = "Video review unavailable. Exit Theater Mode to retry.";
       }
     }
   }
@@ -109,11 +140,12 @@
     const header = wrap.querySelector("thead");
     const height = (header?.getBoundingClientRect().height || 0) +
       rows.reduce((total, row) => total + row.getBoundingClientRect().height, 0);
-    if (height > 0) wrap.style.maxHeight = Math.ceil(height + wrap.offsetHeight - wrap.clientHeight) + "px";
+    if (height > 0) wrap.style.setProperty("--pitch-queue-height", Math.ceil(height + wrap.offsetHeight - wrap.clientHeight) + "px");
   }
   if (typeof ResizeObserver !== "undefined") {
     const queueObserver = new ResizeObserver(sizeQueue);
     queueObserver.observe(section);
+    queueObserver.observe(review);
   }
   function formatResult(value) {
     return value ? value.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()) : "—";
@@ -170,7 +202,6 @@
       if (!validClip(result.url)) throw new Error("No inline clip");
       player.src = result.url;
       player.hidden = false;
-      el("fullscreen").hidden = false;
       el("message").textContent = "";
       if (auto) {
         try { await player.play(); }
@@ -227,11 +258,16 @@
       el("message").textContent = "Clip could not play; use the official MLB link.";
     }
   });
-  el("fullscreen").addEventListener("click", async () => {
+  theaterButton.addEventListener("click", async () => {
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await el("stage").requestFullscreen();
-    } catch (_) { /* Browser may refuse fullscreen. */ }
+      if (inTheater()) await document.exitFullscreen();
+      else if (!document.fullscreenElement && data?.inline_enabled) await review.requestFullscreen();
+    } catch (_) { el("message").textContent = "Theater Mode is unavailable in this browser."; }
+  });
+  document.addEventListener("fullscreenchange", () => {
+    theaterButton.textContent = inTheater() ? "Exit Theater Mode" : "Theater Mode";
+    theaterButton.setAttribute("aria-pressed", String(inTheater()));
+    sizeQueue();
   });
   window.PitchVideo = {clear, setScope};
 })();
