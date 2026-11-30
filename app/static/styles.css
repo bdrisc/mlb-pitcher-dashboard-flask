@@ -2240,3 +2240,28 @@ summary,
 .pitch-roles-legend { display: flex; align-items: center; justify-content: center;
   flex-wrap: wrap; gap: .25rem; font-size: .75rem; margin: .35rem 0 .5rem; }
 .pitch-roles-legend i { display: inline-block; width: 1rem; height: .65rem; border-radius: .15rem; }
+
+
+/* Video review is lazy-loaded and isolated from the statistical report. */
+#pitch-video-section > summary { cursor: pointer; }
+.pitch-video-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pitch-video-stage { padding: 12px 0; }
+.pitch-video-stage video { width: min(100%, 860px); max-height: 65vh; background: #111; }
+.pitch-video-stage:fullscreen { background: #111; color: white; padding: 16px; }
+.pitch-video-stage:fullscreen video { width: 100%; max-height: 80vh; }
+.pitch-video-stage [hidden], #pitch-video-review[hidden] { display: none !important; }
+.pitch-video-table-wrap { overflow-x: auto; max-height: 420px; }
+.pitch-video-table { width: 100%; border-collapse: collapse; text-align: left; }
+.pitch-video-table th, .pitch-video-table td { padding: 8px; white-space: nowrap; }
+.pitch-video-table th { position: sticky; top: 0; background: var(--surface, #fff); }
+.pitch-video-selected { outline: 2px solid #4385c2; outline-offset: -2px; }
+
+/* Keep local playback centered and selection visible in the pitch queue. */
+#pitch-video-section .pitch-video-stage video:not([hidden]) {
+  display: block;
+  margin: 0 auto 16px;
+}
+.pitch-video-stage:fullscreen video:not([hidden]) { margin: 0 auto; }
+.pitch-video-selected { background: rgba(67, 133, 194, 0.12); }
+#pitch-video-section .pitch-video-controls .field { min-width: 160px; }
+section[aria-labelledby="pitch-video-heading"][hidden] { display: none !important; }

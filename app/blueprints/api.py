@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.extensions import db
 from app.models import Game, IngestionRun, Pitch
+from app.services import video_review
 from app.services.filters import FilterValidationError, parse_pitch_filters
 from app.services.pitch_data import PitchDataStore
 from app.services.pitcher_charts import build_pitcher_chart_data
@@ -224,3 +225,44 @@ def movement_plot():
         download_name="pitch-movement.png",
         max_age=0,
     )
+
+
+@api_blueprint.get("/pitchers/<int:pitcher_id>/videos")
+def pitcher_videos(pitcher_id: int):
+    args = request.args.copy()
+    page_values = args.poplist("page")
+    outcome_values = args.poplist("outcome")
+    try:
+        page = int(page_values[0]) if page_values else 1
+    except ValueError:
+        page = 0
+    outcome = outcome_values[0] if outcome_values else ""
+    if len(page_values) > 1 or not 1 <= page <= 10000:
+        return jsonify({"message": "Invalid page"}), 400
+    if len(outcome_values) > 1 or outcome not in {
+        "",
+        "whiff",
+        "hard_contact",
+        "home_run",
+        "called_strike",
+    }:
+        return jsonify({"message": "Invalid outcome"}), 400
+    filters = parse_pitch_filters(args, forbidden=frozenset({"pitcher"}))
+    return jsonify(video_review.video_page(pitcher_id, filters, page, outcome))
+
+
+@api_blueprint.get("/pitchers/<int:pitcher_id>/videos/<pitch_id>/clip")
+def pitcher_video_clip(pitcher_id: int, pitch_id: str):
+    if not video_review.inline_enabled() or request.headers.get("X-Video-Review") != "1":
+        return jsonify({"message": "Inline video is unavailable"}), 404
+    links = video_review.read_links(pitcher_id) or {}
+    row = db.session.execute(
+        select(Pitch.pitch_id, Pitch.game_pk, Pitch.pitcher_id, Pitch.batter_id)
+        .join(Game, Game.game_pk == Pitch.game_pk)
+        .where(Pitch.pitch_id == pitch_id, Pitch.pitcher_id == pitcher_id, Game.season == 2026)
+    ).one_or_none()
+    play_id = video_review.matching_link(row, links) if row else None
+    if not play_id:
+        return jsonify({"message": "No matching official video"}), 404
+    url = video_review.resolve_clip(play_id)
+    return jsonify({"url": url})

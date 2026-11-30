@@ -192,7 +192,15 @@ def test_arsenal_shape_views_show_all_metrics_without_crowding(client):
     assert '<option value="results">Results</option>' in page
     assert page.index('<option value="grades">') < page.index('<option value="results">')
 
-    headings = re.findall(r"<th\b([^>]*)>(.*?)</th>", page, flags=re.S)
+    # Scope the assertions to the arsenal table, not other dashboard tables.
+    arsenal = re.search(
+        r'<table\b[^>]*class="arsenal-table responsive-table"[^>]*>(.*?)</table>',
+        page,
+        flags=re.S,
+    )
+    assert arsenal is not None
+    arsenal_html = arsenal.group(1)
+    headings = re.findall(r"<th\b([^>]*)>(.*?)</th>", arsenal_html, flags=re.S)
     membership = {}
     for attributes, content in headings:
         view = re.search(r'data-view="([^"]+)"', attributes)
@@ -252,9 +260,9 @@ def test_arsenal_shape_views_show_all_metrics_without_crowding(client):
 
     # All 19 shape columns exist exactly once; the selector reorders Extension
     # by view. Shared Pitch / # / Usage, Results, and Grades stay intact.
-    assert 'data-view="shape"' not in page
-    assert len(re.findall(r'<th\b[^>]*data-view="results"', page)) == 11
-    assert len(re.findall(r'<th\b[^>]*data-view="grades"', page)) == 3
+    assert 'data-view="shape"' not in arsenal_html
+    assert len(re.findall(r'<th\b[^>]*data-view="results"', arsenal_html)) == 11
+    assert len(re.findall(r'<th\b[^>]*data-view="grades"', arsenal_html)) == 3
 
 
 def test_performance_metrics_use_uniform_cards_without_accent_strips(client):
