@@ -26,7 +26,8 @@ if (root) {
     errorDetails: document.querySelector("#error-details"),
     empty: document.querySelector("#empty-state"),
     content: document.querySelector("#profile-content"),
-    monogram: document.querySelector("#player-monogram"),
+    playerSeason: document.querySelector("#player-season"),
+    sampleFlag: document.querySelector("#sample-flag"),
     throwingHand: document.querySelector("#throwing-hand"),
     teamList: document.querySelector("#team-list"),
     pitcherName: document.querySelector("#pitcher-name"),
@@ -165,11 +166,11 @@ if (root) {
     }).format(new Date(`${value}T00:00:00Z`));
   }
 
-  function initials(name) {
-    const parts = (name || "").split(/[\s,]+/).filter(Boolean);
-    if (!parts.length) return "P";
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return `${parts[0][0]}${parts.at(-1)[0]}`.toUpperCase();
+  function profileSampleLabel(query = {}) {
+    const filtered = Object.entries(query).some(([key, value]) =>
+      !["season", "pitcher"].includes(key) && value != null && value !== "" &&
+      (!Array.isArray(value) || value.length > 0));
+    return filtered ? "Filtered Sample" : query.season ? "Season Sample" : "All Seasons Sample";
   }
 
   function setVisible(element, visible) {
@@ -1109,15 +1110,16 @@ if (root) {
 
   function renderProfile(profile) {
     const { pitcher, sample, overall } = profile;
-    elements.monogram.textContent = initials(pitcher.name);
-    elements.throwingHand.textContent = pitcher.throws ? `${pitcher.throws}HP` : "Hand N/A";
-    elements.teamList.textContent = pitcher.teams.length ? pitcher.teams.join(" / ") : "Team N/A";
+    elements.playerSeason.textContent = profile.query?.season || "All Seasons";
+    elements.sampleFlag.textContent = profileSampleLabel(profile.query);
+    elements.throwingHand.textContent = `Throws ${pitcher.throws || "—"}`;
+    elements.teamList.textContent = pitcher.teams?.length ? pitcher.teams.join(" / ") : "Team —";
     elements.pitcherName.textContent = pitcher.name || `MLB ${pitcher.mlb_id}`;
     elements.coverage.textContent = `${formatDate(sample.first_game_date)} – ${formatDate(sample.last_game_date)}`;
     elements.samplePitches.textContent = formatCount(sample.pitches);
     elements.sampleGames.textContent = formatCount(sample.games);
     elements.samplePa.textContent = formatCount(sample.plate_appearances);
-    elements.playerId.textContent = pitcher.mlb_id;
+    elements.playerId.textContent = `MLB ID ${pitcher.mlb_id}`;
     elements.summary.textContent = `${formatCount(sample.pitches)} pitches across ${formatCount(sample.games)} ${sample.games === 1 ? "game" : "games"}`;
     renderMetricCards(overall);
     renderArsenal(profile.arsenal);

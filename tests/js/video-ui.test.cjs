@@ -206,3 +206,22 @@ test("normal queue measures five rows and theater measures three, without changi
   await flush();
   assert.equal(wrap.style["--pitch-queue-height"], "142px");
 });
+
+test("pitcher identity matches the compact hitter layout and distinguishes filtered samples", () => {
+  const source = read("app/static/savant-card.js");
+  const start = source.indexOf("  function profileSampleLabel(");
+  const end = source.indexOf("\n  }", start) + 4;
+  const label = vm.runInNewContext("(" + source.slice(start, end).trim() + ")");
+  assert.equal(label({season: 2026}), "Season Sample");
+  assert.equal(label({season: 2026, date_from: "2026-09-09"}), "Filtered Sample");
+  assert.equal(label({season: 2026, balls: 0}), "Filtered Sample");
+  assert.equal(label({season: 2025, pitch_type: ["SL"]}), "Filtered Sample");
+  assert.equal(label({}), "All Seasons Sample");
+  const html = read("app/templates/savant_card.html");
+  const hero = html.slice(html.indexOf('<section class="profile-hero"'), html.indexOf('<section class="dashboard-section"'));
+  assert.doesNotMatch(hero, /player-monogram/);
+  for (const id of ["player-season", "player-id", "sample-flag", "pitcher-name", "throwing-hand", "team-list", "profile-coverage", "sample-pitches", "sample-games", "sample-pa"]) {
+    assert.ok(hero.includes('id="' + id + '"'), id);
+  }
+  assert.doesNotMatch(read("app/templates/base.html"), /class="brand-mark"/);
+});

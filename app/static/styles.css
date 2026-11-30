@@ -2400,3 +2400,19 @@ summary,
   #pitch-video-review:fullscreen .pitch-video-stage { min-height: 140px; }
   #pitch-video-review:fullscreen .pitch-video-table-wrap { max-height: min(var(--theater-queue-height, 128px), 26vh); }
 }
+
+/* Match the hitter report's clean, compact, left-aligned identity header. */
+#savant-app .profile-hero {
+  padding: 16px 20px; border-radius: 10px; gap: 16px;
+  box-shadow: 0 8px 24px rgba(11, 36, 56, 0.11);
+}
+#savant-app .player-identity { gap: 12px; width: 100%; }
+#savant-app .identity-flags { justify-content: flex-start; gap: 8px; margin-bottom: 7px; }
+#savant-app .identity-flags span { padding: 4px 8px; font-size: .67rem; }
+#savant-app .player-identity h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); }
+#savant-app .player-identity p { margin: 5px 0 0; color: rgba(255, 255, 255, .82); }
+#savant-app .pitcher-sample-line { font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  #savant-app .profile-hero { padding: 14px; }
+  #savant-app .player-identity h2 { white-space: normal; overflow-wrap: anywhere; }
+}
