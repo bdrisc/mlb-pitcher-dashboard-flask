@@ -47,9 +47,7 @@ def build_index(engine, paths, destination: Path, scope: str) -> dict:
                 stored = {
                     row.pitch_id: (row.game_pk, row.pitcher_id, row.batter_id)
                     for row in source.execute(
-                        select(
-                            Pitch.pitch_id, Pitch.game_pk, Pitch.pitcher_id, Pitch.batter_id
-                        )
+                        select(Pitch.pitch_id, Pitch.game_pk, Pitch.pitcher_id, Pitch.batter_id)
                         .join(Game, Game.game_pk == Pitch.game_pk)
                         .where(Pitch.pitch_id.in_(list(batch)), Game.season == 2026)
                     )
