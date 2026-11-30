@@ -389,9 +389,9 @@ def test_savant_card_javascript_is_served_as_a_static_asset(client):
         b'formatMetric("avg_effective_velocity"'
     )
     assert b'formatMetric("spin_efficiency_pct"' in response.data
-    assert response.data.index(b"tableCell(row, formatCount(pitch.pitch_count))") < response.data.index(
-        b'tableCell(row, formatMetric("usage_pct"'
-    )
+    assert response.data.index(
+        b"tableCell(row, formatCount(pitch.pitch_count))"
+    ) < response.data.index(b'tableCell(row, formatMetric("usage_pct"')
     assert response.data.index(
         b'tableCell(row, formatMetric("horizontal_break"'
     ) < response.data.index(b'tableCell(row, formatMetric("avg_release_height"')
