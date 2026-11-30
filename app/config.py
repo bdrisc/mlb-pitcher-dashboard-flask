@@ -49,4 +49,6 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = APP_ENV == "production"
     PREFERRED_URL_SCHEME = "https" if APP_ENV == "production" else "http"
+    VIDEO_INDEX_PATH = os.getenv("VIDEO_INDEX_PATH")
+    VIDEO_INLINE_ENABLED = environment_flag("VIDEO_INLINE_ENABLED", False)
     JSON_SORT_KEYS = False

@@ -1131,6 +1131,7 @@ if (root) {
     const controller = new AbortController();
     state.requestController = controller;
     clearMessages();
+    window.PitchVideo?.clear();
     setVisible(elements.content, false);
     setLoading(true);
     window.SavantCharts?.setLoading(true);
@@ -1152,6 +1153,7 @@ if (root) {
       if (profileResult.status === "rejected") throw profileResult.reason;
       renderProfile(profileResult.value);
       syncPageUrl(params);
+      window.PitchVideo?.setScope(profileResult.value.pitcher.mlb_id, params);
       if (chartsResult.status === "fulfilled") {
         await window.SavantCharts?.render(chartsResult.value);
       } else if (chartsResult.reason.name !== "AbortError") {

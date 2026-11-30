@@ -1,0 +1,46 @@
+<section class="dashboard-section" aria-labelledby="pitch-video-heading">
+  <details id="pitch-video-section">
+    <summary class="section-heading">
+      <h2 id="pitch-video-heading">Video</h2>
+      <span>Review pitches from the selected sample</span>
+    </summary>
+    <div class="pitch-video-controls">
+      <label for="pitch-video-outcome">Result</label>
+      <select id="pitch-video-outcome">
+        <option value="">All results</option>
+        <option value="whiff">Whiffs</option>
+        <option value="called_strike">Called strikes</option>
+        <option value="hard_contact">Hard contact</option>
+        <option value="home_run">Home runs</option>
+      </select>
+      <p id="pitch-video-status" role="status">Select a pitcher and apply filters.</p>
+    </div>
+    <div id="pitch-video-review" hidden>
+      <div id="pitch-video-stage" class="pitch-video-stage">
+        <video id="pitch-video-player" controls playsinline preload="metadata" hidden></video>
+        <p id="pitch-video-description" aria-live="polite"></p>
+        <a id="pitch-video-link" class="button button-primary" target="_blank"
+           rel="noopener noreferrer">Watch in MLB Film Room ↗</a>
+        <button type="button" id="pitch-video-fullscreen" class="text-button" hidden>
+          Fullscreen
+        </button>
+        <p id="pitch-video-message" role="status"></p>
+      </div>
+      <div class="pitch-video-controls">
+        <button type="button" class="text-button" id="pitch-video-prev">← Previous pitch</button>
+        <span id="pitch-video-position"></span>
+        <button type="button" class="text-button" id="pitch-video-next">Next pitch →</button>
+        <button type="button" class="text-button" id="pitch-video-prev-page">Previous page</button>
+        <button type="button" class="text-button" id="pitch-video-next-page">Next page</button>
+      </div>
+      <div class="pitch-video-table-wrap">
+        <table class="pitch-video-table">
+          <thead><tr><th>Date</th><th>Inning</th><th>Pitch</th><th>MPH</th>
+            <th>Count</th><th>Side</th><th>Result</th><th>Film</th></tr></thead>
+          <tbody id="pitch-video-rows"></tbody>
+        </table>
+      </div>
+    </div>
+    <p>Linked official pages may not contain playable media. No video is stored by this app.</p>
+  </details>
+</section>
