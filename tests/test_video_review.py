@@ -2,6 +2,7 @@
 
 import csv
 import sqlite3
+import subprocess
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -143,6 +144,7 @@ def test_index_import_and_filtered_review(client, app, tmp_path, monkeypatch):
     assert response.json["matching_pitches"] == response.json["linked_pitches"] == 1
     assert response.json["pitches"][0]["pitch_id"] == "1_1_2"
     assert response.json["inline_enabled"] is True
+    assert client.get("/api/v1/pitchers/2/videos?season=2025").json["linked_pitches"] == 0
     assert client.get("/api/v1/pitchers/2/videos?batter_side=L").json["linked_pitches"] == 0
     monkeypatch.setattr(video_review, "resolve_clip", lambda _: "https://example.invalid")
     assert client.get("/api/v1/pitchers/2/videos/1_1_2/clip").status_code == 404
@@ -160,3 +162,38 @@ def test_index_import_and_filtered_review(client, app, tmp_path, monkeypatch):
         ).status_code
         == 404
     )
+
+
+def test_local_node_resolver(client, app, monkeypatch):
+    app.config.update(APP_ENV="development", VIDEO_INLINE_ENABLED=True)
+    html = (
+        f'<video id="sporty" classid="{PLAY}">'
+        '<source src="https://sporty-clips.mlb.com/example.mp4"></video>'
+    )
+
+    def fake_run(args, **kwargs):
+        assert args[0] == "node"
+        assert Path(args[1]).name == "fetch_video_page.mjs"
+        assert args[2] == PLAY
+        assert kwargs["timeout"] == 12
+        return subprocess.CompletedProcess(args, 0, stdout=html.encode(), stderr=b"")
+
+    monkeypatch.setattr(video_review.subprocess, "run", fake_run)
+    with app.test_request_context("/", environ_base={"REMOTE_ADDR": "127.0.0.1"}):
+        assert video_review.resolve_clip(PLAY) == "https://sporty-clips.mlb.com/example.mp4"
+    with app.test_request_context("/", environ_base={"REMOTE_ADDR": "203.0.113.1"}):
+        assert video_review.resolve_clip(PLAY) is None
+    app.config["APP_ENV"] = "production"
+    with app.test_request_context("/", environ_base={"REMOTE_ADDR": "127.0.0.1"}):
+        assert video_review.resolve_clip(PLAY) is None
+
+
+def test_denied_node_request_falls_back(app, monkeypatch):
+    app.config.update(APP_ENV="development", VIDEO_INLINE_ENABLED=True)
+    monkeypatch.setattr(
+        video_review.subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args, 1, stdout=b"", stderr=b""),
+    )
+    with app.test_request_context("/", environ_base={"REMOTE_ADDR": "127.0.0.1"}):
+        assert video_review.resolve_clip(PLAY) is None

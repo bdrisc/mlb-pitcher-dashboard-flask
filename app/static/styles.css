@@ -2255,3 +2255,13 @@ summary,
 .pitch-video-table th, .pitch-video-table td { padding: 8px; white-space: nowrap; }
 .pitch-video-table th { position: sticky; top: 0; background: var(--surface, #fff); }
 .pitch-video-selected { outline: 2px solid #4385c2; outline-offset: -2px; }
+
+/* Keep local playback centered and selection visible in the pitch queue. */
+#pitch-video-section .pitch-video-stage video:not([hidden]) {
+  display: block;
+  margin: 0 auto 16px;
+}
+.pitch-video-stage:fullscreen video:not([hidden]) { margin: 0 auto; }
+.pitch-video-selected { background: rgba(67, 133, 194, 0.12); }
+#pitch-video-section .pitch-video-controls .field { min-width: 160px; }
+section[aria-labelledby="pitch-video-heading"][hidden] { display: none !important; }

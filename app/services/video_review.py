@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import subprocess
 from contextlib import closing
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.error import URLError
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from flask import current_app, request
 from sqlalchemy import select
@@ -102,6 +101,7 @@ def matching_link(row, links: dict) -> str | None:
 def video_page(pitcher_id, filters, page: int, outcome: str = "") -> dict:
     links = read_links(pitcher_id)
     conditions = pitch_filter_conditions(filters, pitcher_id=pitcher_id)
+    conditions.append(Game.season == 2026)
     if outcome == "whiff":
         conditions.append(Pitch.is_whiff.is_(True))
     elif outcome == "hard_contact":
@@ -168,11 +168,6 @@ def video_page(pitcher_id, filters, page: int, outcome: str = "") -> dict:
     }
 
 
-class _NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
 class _ClipParser(HTMLParser):
     def __init__(self, play_id):
         super().__init__()
@@ -214,18 +209,18 @@ def extract_clip(html: str, play_id: str) -> str | None:
 
 
 def resolve_clip(play_id: str) -> str | None:
-    """Resolve one official page, never download or proxy video bytes."""
-    if not PLAY_ID.fullmatch(play_id):
+    """Use the existing Node request method for one authorized local page."""
+    if not PLAY_ID.fullmatch(play_id) or not inline_enabled():
         return None
     try:
-        opener = build_opener(_NoRedirect())
-        req = Request(SAVANT + play_id, headers={"Accept": "text/html"})
-        with opener.open(req, timeout=5) as response:
-            if response.headers.get_content_type() != "text/html":
-                return None
-            content = response.read(256_001)
-        if len(content) > 256_000:
+        result = subprocess.run(
+            ["node", str(PROJECT_ROOT / "scripts" / "fetch_video_page.mjs"), play_id],
+            capture_output=True,
+            timeout=12,
+            check=False,
+        )
+        if result.returncode or len(result.stdout) > 256_000:
             return None
-        return extract_clip(content.decode("utf-8", errors="replace"), play_id)
-    except (OSError, URLError, ValueError):
+        return extract_clip(result.stdout.decode("utf-8", errors="replace"), play_id)
+    except (OSError, subprocess.SubprocessError, ValueError):
         return None

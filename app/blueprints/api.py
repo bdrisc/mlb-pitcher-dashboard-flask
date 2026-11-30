@@ -257,9 +257,9 @@ def pitcher_video_clip(pitcher_id: int, pitch_id: str):
         return jsonify({"message": "Inline video is unavailable"}), 404
     links = video_review.read_links(pitcher_id) or {}
     row = db.session.execute(
-        select(Pitch.pitch_id, Pitch.game_pk, Pitch.pitcher_id, Pitch.batter_id).where(
-            Pitch.pitch_id == pitch_id, Pitch.pitcher_id == pitcher_id
-        )
+        select(Pitch.pitch_id, Pitch.game_pk, Pitch.pitcher_id, Pitch.batter_id)
+        .join(Game, Game.game_pk == Pitch.game_pk)
+        .where(Pitch.pitch_id == pitch_id, Pitch.pitcher_id == pitcher_id, Game.season == 2026)
     ).one_or_none()
     play_id = video_review.matching_link(row, links) if row else None
     if not play_id:

@@ -31,7 +31,11 @@
   }
   function setScope(pitcher, params) {
     clear();
+    const season = params.get("season");
+    section.closest("section").hidden = Boolean(season && season !== "2026");
+    if (section.closest("section").hidden) return;
     scope = {pitcher, params: new URLSearchParams(params)};
+    scope.params.set("season", "2026");
     page = 1;
     if (section.open) load();
   }
@@ -68,7 +72,7 @@
         const row = document.createElement("tr");
         const values = [pitch.game_date, pitch.inning, pitch.pitch_type,
           pitch.velocity == null ? "—" : pitch.velocity.toFixed(1), pitch.count,
-          pitch.batter_side, pitch.events || pitch.description];
+          pitch.batter_side, formatResult(pitch.events || pitch.description)];
         values.forEach((value) => {
           const cell = row.insertCell();
           cell.textContent = value ?? "—";
@@ -90,6 +94,9 @@
       }
     }
   }
+  function formatResult(value) {
+    return value ? value.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()) : "—";
+  }
   function validClip(value) {
     try {
       const url = new URL(value);
@@ -105,7 +112,7 @@
     const token = generation;
     el("description").textContent = [pitch.game_date, pitch.pitch_type,
       pitch.velocity == null ? null : pitch.velocity.toFixed(1) + " mph",
-      pitch.count, pitch.events || pitch.description].filter(Boolean).join(" · ");
+      pitch.count, formatResult(pitch.events || pitch.description)].filter(Boolean).join(" · ");
     el("link").href = pitch.video_url;
     el("position").textContent = ((page - 1) * data.page_size + index + 1) +
       " of " + data.linked_pitches;
@@ -116,6 +123,18 @@
       row.classList.toggle("pitch-video-selected", i === index);
       row.querySelector("button").setAttribute("aria-pressed", String(i === index));
     });
+    const activeRow = el("rows").rows[index];
+    const wrap = activeRow?.closest(".pitch-video-table-wrap");
+    if (activeRow && wrap) {
+      const rowBox = activeRow.getBoundingClientRect();
+      const wrapBox = wrap.getBoundingClientRect();
+      const headerHeight = wrap.querySelector("thead")?.offsetHeight || 0;
+      if (rowBox.top < wrapBox.top + headerHeight) {
+        wrap.scrollTop += rowBox.top - wrapBox.top - headerHeight;
+      } else if (rowBox.bottom > wrapBox.bottom) {
+        wrap.scrollTop += rowBox.bottom - wrapBox.bottom;
+      }
+    }
     if (!data.inline_enabled) return;
     const controller = new AbortController();
     clipRequest = controller;

@@ -23,12 +23,16 @@ The builder compares pitch ID, game, pitcher and batter to dashboard records.
 Out-of-scope rows are counted and skipped; any identity mismatch, conflicting
 link, invalid URL or duplicate play ID aborts without replacing the existing
 sidecar. It prints counts and creates outputs/video_links.sqlite3 (Git ignored).
-No database write or migration is performed. Repeat with all verified CSVs when
-2025 matching is completed. Missing clips stay unavailable rather than guessed.
+No database write or migration is performed. Video is limited to the 2026
+season in both versions; 2025 remains statistics-only. The existing local index
+does not need rebuilding. Missing clips stay unavailable rather than guessed.
 
 To enable optional inline playback, only after confirming permitted use, set
 VIDEO_INLINE_ENABLED=1 in the local .env and restart. This is development-only
 and restricted to loopback clients/hosts without proxy configuration.
+Node.js 20 or newer must be available on PATH for local inline playback.
+The helper uses the same ordinary fetch method as the standalone scouting app,
+with no retries on denied requests; the public version does not require Node.
 The browser plays the official clip URL directly; the original official page is
 always available. If MLB changes its HTML or the clip fails, use the page link.
 The flag cannot enable the resolver in production.
