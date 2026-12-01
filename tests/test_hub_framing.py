@@ -53,9 +53,7 @@ def test_default_denial_and_wrong_origin():
         make_app(env="development"),
         make_app(proxy=False),
     ):
-        assert (
-            app.test_client().get(REPORT + "?hub_embed=1").headers["X-Frame-Options"] == "DENY"
-        )
+        assert app.test_client().get(REPORT + "?hub_embed=1").headers["X-Frame-Options"] == "DENY"
 
 
 def test_route_and_method_restrictions():
