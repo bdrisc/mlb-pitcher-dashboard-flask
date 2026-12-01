@@ -16,10 +16,7 @@ def allow_hub_frame(app, request, response):
         or response.mimetype != "text/html"
     ):
         return
-    report = (
-        request.path == "/savant-card"
-        and request.args.getlist("hub_embed") == ["1"]
-    )
+    report = request.path == "/savant-card" and request.args.getlist("hub_embed") == ["1"]
     nested = False
     if not (report or nested):
         return
