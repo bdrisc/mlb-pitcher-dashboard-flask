@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.blueprints.api import api_blueprint
@@ -15,6 +16,7 @@ from app.commands.published import published_cli
 from app.commands.statcast import statcast_cli
 from app.config import DEVELOPMENT_SECRET, PROJECT_ROOT, Config
 from app.extensions import db, migrate
+from app.hub_framing import allow_hub_frame
 from app.services.pitch_data import PitchDataStore
 
 
@@ -34,6 +36,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     app = Flask(__name__)
     app.config.from_object(Config)
 
+    app.config["HUB_PUBLIC_FRAME_ORIGIN"] = os.getenv("HUB_PUBLIC_FRAME_ORIGIN", "")
     if test_config:
         app.config.from_mapping(test_config)
 
@@ -72,6 +75,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        allow_hub_frame(app, request, response)
         return response
 
     @app.errorhandler(404)
