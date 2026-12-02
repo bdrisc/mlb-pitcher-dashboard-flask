@@ -13,8 +13,7 @@ from app.extensions import db
 from app.models import Game, Pitch, Player
 from app.services.database_queries import pitch_filter_conditions, pitcher_team_expression
 from app.services.expected_run_value import expected_run_value_columns, xrv_quality_status
-from app.services.expected_woba import full_xwoba_expressions, FREE_PASS_EVENTS, STRIKEOUT_EVENTS
-from app.services.published_xwoba import published_full_xwoba
+from app.services.expected_woba import FREE_PASS_EVENTS, STRIKEOUT_EVENTS, full_xwoba_expressions
 from app.services.fangraphs_stuff import profile_grades
 from app.services.filters import PitchFilters
 from app.services.movement_reference import movement_vs_average
@@ -25,6 +24,7 @@ from app.services.pitch_separation import build_pitch_separation
 from app.services.pitch_sequencing import build_pitch_transition_matrix
 from app.services.pitch_tunneling import add_tunneling_to_separation, build_pitch_tunneling
 from app.services.published_pitching import published_references
+from app.services.published_xwoba import published_full_xwoba
 from app.services.savant_active_spin import published_active_spin
 from app.services.woba_refresh import NON_PA_EVENTS
 
@@ -140,7 +140,9 @@ def _metric_columns(future_constants=None) -> list[Any]:
     expected_pa, expected_pa_value = full_xwoba_expressions()
     xwoba_event = func.lower(func.trim(func.coalesce(Pitch.events, "")))
     xwoba_contact = and_(expected_pa, xwoba_event.notin_((*STRIKEOUT_EVENTS, *FREE_PASS_EVENTS)))
-    xwoba_missing_free_pass = and_(expected_pa, xwoba_event.in_(FREE_PASS_EVENTS), expected_pa_value.is_(None))
+    xwoba_missing_free_pass = and_(
+        expected_pa, xwoba_event.in_(FREE_PASS_EVENTS), expected_pa_value.is_(None)
+    )
     # Savant xBA: expected hits on tracked batted balls / (tracked AB + strikeouts).
     # Batted balls without a Statcast xBA estimate do not count as zero-hit balls.
     official_ab = and_(
@@ -278,7 +280,9 @@ def _metric_columns(future_constants=None) -> list[Any]:
         func.count(expected_pa_value).filter(expected_pa).label("xwoba_scored_pa"),
         func.sum(expected_pa_value).filter(expected_pa).label("xwoba_sum"),
         _count_where(xwoba_contact).label("xwoba_contact_pa"),
-        _count_where(xwoba_contact, expected_pa_value.is_not(None)).label("xwoba_scored_contact_pa"),
+        _count_where(xwoba_contact, expected_pa_value.is_not(None)).label(
+            "xwoba_scored_contact_pa"
+        ),
         _count_where(xwoba_missing_free_pass).label("xwoba_missing_free_pass_pa"),
         func.avg(Pitch.estimated_woba).filter(expected_contact).label("xwoba_on_contact"),
         _count_where(official_ab).label("xba_at_bats"),
