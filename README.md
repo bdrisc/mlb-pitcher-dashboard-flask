@@ -44,16 +44,24 @@ rather than repeating this application's full statistical report.
 
 ## Data scope
 
-The public application contains **133,933 pitches from the 50 busiest MLB pitchers** through
-September 14, 2026. Every pitch thrown by each selected pitcher is retained, so arsenal usage,
-game trends, platoon splits, and rate denominators remain internally valid.
+The prepared public 2026 release contains **259,110 regular-season pitch
+records from 100 MLB pitchers**, ranked by cached pitch count with MLBAM ID
+as the tiebreaker. All original 50 public pitchers are retained.
 
-The local acquisition pipeline supports the full-league dataset. The current local build contains
-**663,035 MLB pitches** through September 14, 2026; that larger cache remains outside Git while the
-reproducible acquisition command and compressed portfolio sample are included in the repository.
+Integrated pitch-level video review includes 258,979 official MLB page links
+(99.95% coverage). Individual clip playability is not guaranteed.
 
-> The public app runs on Render's free infrastructure and may need a short cold start before the
-> first request completes.
+The full local database remains separate and contains 709,909 pitch records
+from 2025 and 714,114 from 2026.
+
+The expanded release passed 1,000 local endpoint comparisons and exact
+Neon row parity. Hosted validation is pending publication.
+
+See [the expanded release manifest](data/public_release_2026_top100.json).
+Historical 50-pitcher audit results and bundled seed files remain unchanged.
+
+> The public app runs on Render's free infrastructure and may require a
+> cold start before the first request completes.
 
 ## Project structure
 
