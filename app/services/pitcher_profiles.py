@@ -397,7 +397,8 @@ def _performance_metrics(row: RowMapping) -> dict[str, Any]:
     # A sample containing contact but no scored contact cannot support a contact estimate.
     full_xwoba = (
         _rounded(float(row["xwoba_sum"]) / xwoba_scored, 3)
-        if xwoba_scored and not _integer(row, "xwoba_missing_free_pass_pa")
+        if xwoba_scored
+        and not _integer(row, "xwoba_missing_free_pass_pa")
         and (not _integer(row, "xwoba_contact_pa") or _integer(row, "xwoba_scored_contact_pa"))
         else None
     )
