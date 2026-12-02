@@ -375,12 +375,11 @@ if (root) {
       if (["fip", "xfip", "siera", "xera"].includes(key)) element.title = publishedTitle(key, overall);
       if (key === "woba_against") element.title = wobaTitle(overall);
       if (key === "xwoba_against") {
-        element.title = "Savant-style full xwOBA allowed: expected tracked contact, " +
-          "zero for strikeouts, and sourced unintentional walk/HBP weights. " +
-          `${overall.xwoba_scored_pa} of ${overall.xwoba_eligible_pa} eligible PA scored. ` +
-          (overall.xwoba_missing_pa
-            ? "Incomplete tracking: xwOBA withheld to avoid biased values."
-            : "Lower is better. Responds to active filters.");
+        element.title = (overall.xwoba_source === "savant"
+          ? "Published Baseball Savant full-season xwOBA allowed. "
+          : "Calculated xwOBA allowed on scored eligible PA; untracked contact excluded. ") +
+          `${overall.xwoba_scored_pa} of ${overall.xwoba_eligible_pa} eligible local PA scored. ` +
+          (overall.xwoba_against == null ? "Insufficient expected outcome coverage." : "Lower is better.");
       }
       if (key === "xba") element.title = xbaTitle(overall);
       if (key === "xslg") element.title = xslgTitle(overall);
@@ -941,9 +940,9 @@ if (root) {
         if (key === "xwoba_against") {
           cell.title = "Full Savant-style xwOBA allowed on eligible PA in this lineup trip: " +
             `${trip.xwoba_scored_pa} of ${trip.xwoba_eligible_pa} scored. ` +
-            (trip.xwoba_scored_pa < trip.xwoba_eligible_pa
-              ? "Withheld due to incomplete outcome tracking."
-              : "Lower is better.");
+            (trip.xwoba_against == null
+              ? "Insufficient expected outcome coverage."
+              : "Calculated on scored eligible PA; untracked contact excluded. Lower is better.");
         }
         if (key === "run_value_per_100") {
           cell.title = "Runs prevented per 100 physical pitches: "

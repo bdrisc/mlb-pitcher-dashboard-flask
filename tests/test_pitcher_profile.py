@@ -977,11 +977,12 @@ def test_xwoba_against_includes_terminal_outcomes_and_respects_filters(app, prof
             )
         db.session.commit()
 
-    # An eligible field out without contact tracking must not silently drop
-    # from the full xwOBA denominator, creating an optimistic partial average.
+    # Missing contact contributes neither expected weight nor scored denominator.
     full = profile_client.get(f"/api/v1/pitchers/{PITCHER_ID}/profile").json["overall"]
     assert (full["xwoba_eligible_pa"], full["xwoba_scored_pa"]) == (6, 5)
-    assert full["xwoba_against"] is None
+    assert full["xwoba_against"] == 0.433
+    assert full["xwoba_source"] == "calculated_scored_pa"
+    assert full["xwoba_missing_pa"] == 1
 
     with app.app_context():
         db.session.get(Pitch, "1001_18_1").estimated_woba = 0.05

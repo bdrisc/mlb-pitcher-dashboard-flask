@@ -13,7 +13,8 @@ from app.extensions import db
 from app.models import Game, Pitch, Player
 from app.services.database_queries import pitch_filter_conditions, pitcher_team_expression
 from app.services.expected_run_value import expected_run_value_columns, xrv_quality_status
-from app.services.expected_woba import full_xwoba_expressions
+from app.services.expected_woba import full_xwoba_expressions, FREE_PASS_EVENTS, STRIKEOUT_EVENTS
+from app.services.published_xwoba import published_full_xwoba
 from app.services.fangraphs_stuff import profile_grades
 from app.services.filters import PitchFilters
 from app.services.movement_reference import movement_vs_average
@@ -137,6 +138,9 @@ def _metric_columns(future_constants=None) -> list[Any]:
     # The speed/angle field is CONTACT-ONLY. Full xwOBA must also account
     # for strikeouts (zero) and Savant's actual BB/HBP outcome weights.
     expected_pa, expected_pa_value = full_xwoba_expressions()
+    xwoba_event = func.lower(func.trim(func.coalesce(Pitch.events, "")))
+    xwoba_contact = and_(expected_pa, xwoba_event.notin_((*STRIKEOUT_EVENTS, *FREE_PASS_EVENTS)))
+    xwoba_missing_free_pass = and_(expected_pa, xwoba_event.in_(FREE_PASS_EVENTS), expected_pa_value.is_(None))
     # Savant xBA: expected hits on tracked batted balls / (tracked AB + strikeouts).
     # Batted balls without a Statcast xBA estimate do not count as zero-hit balls.
     official_ab = and_(
@@ -273,6 +277,9 @@ def _metric_columns(future_constants=None) -> list[Any]:
         _count_where(expected_pa).label("xwoba_eligible_pa"),
         func.count(expected_pa_value).filter(expected_pa).label("xwoba_scored_pa"),
         func.sum(expected_pa_value).filter(expected_pa).label("xwoba_sum"),
+        _count_where(xwoba_contact).label("xwoba_contact_pa"),
+        _count_where(xwoba_contact, expected_pa_value.is_not(None)).label("xwoba_scored_contact_pa"),
+        _count_where(xwoba_missing_free_pass).label("xwoba_missing_free_pass_pa"),
         func.avg(Pitch.estimated_woba).filter(expected_contact).label("xwoba_on_contact"),
         _count_where(official_ab).label("xba_at_bats"),
         _count_where(xba_scored_ab).label("xba_scored_at_bats"),
@@ -381,9 +388,13 @@ def _performance_metrics(row: RowMapping) -> dict[str, Any]:
 
     xwoba_eligible = _integer(row, "xwoba_eligible_pa")
     xwoba_scored = _integer(row, "xwoba_scored_pa")
+    # Untracked contact is excluded from both numerator and denominator.
+    # Never substitute actual contact results or silently omit missing BB/HBP weights.
+    # A sample containing contact but no scored contact cannot support a contact estimate.
     full_xwoba = (
-        _rounded(float(row["xwoba_sum"]) / xwoba_eligible, 3)
-        if xwoba_eligible and xwoba_eligible == xwoba_scored
+        _rounded(float(row["xwoba_sum"]) / xwoba_scored, 3)
+        if xwoba_scored and not _integer(row, "xwoba_missing_free_pass_pa")
+        and (not _integer(row, "xwoba_contact_pa") or _integer(row, "xwoba_scored_contact_pa"))
         else None
     )
 
@@ -551,6 +562,7 @@ def _performance_metrics(row: RowMapping) -> dict[str, Any]:
         ),
         "avg_exit_velocity": _rounded(row["avg_exit_velocity"]),
         "xwoba_against": full_xwoba,
+        "xwoba_source": "calculated_scored_pa" if full_xwoba is not None else "unavailable",
         "xwoba_eligible_pa": xwoba_eligible,
         "xwoba_scored_pa": xwoba_scored,
         "xwoba_missing_pa": xwoba_eligible - xwoba_scored,
@@ -822,6 +834,7 @@ def build_pitcher_profile(pitcher_id: int, filters: PitchFilters) -> dict[str, A
     overview_statement = (
         select(
             *_metric_columns(),
+            _count_where(Game.game_type == "R").label("regular_pitch_rows"),
             func.count(func.distinct(Pitch.game_pk)).label("games"),
             func.min(Game.game_date).label("first_game_date"),
             func.max(Game.game_date).label("last_game_date"),
@@ -920,6 +933,11 @@ def build_pitcher_profile(pitcher_id: int, filters: PitchFilters) -> dict[str, A
 
     tunneling = build_pitch_tunneling(pitcher_id, filters)
     separation = add_tunneling_to_separation(build_pitch_separation(conditions), tunneling)
+    overall_metrics = _performance_metrics(overview)
+    official_xwoba = published_full_xwoba(pitcher_id, filters, overview, overall_metrics)
+    if official_xwoba is not None:
+        overall_metrics["xwoba_against"] = official_xwoba
+        overall_metrics["xwoba_source"] = "savant"
 
     return {
         "fangraphs": stuff,
@@ -932,7 +950,7 @@ def build_pitcher_profile(pitcher_id: int, filters: PitchFilters) -> dict[str, A
         "query": filters.to_dict(),
         "sample": _sample(overview),
         "overall": {
-            **_performance_metrics(overview),
+            **overall_metrics,
             **published[active_side],
             "stuff_plus": stuff["overall"],
             "location_plus": stuff["location_plus"],
