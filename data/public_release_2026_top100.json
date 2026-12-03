@@ -1,0 +1,553 @@
+{
+  "release": "public-2026-top100",
+  "season": 2026,
+  "selection": "2026 cached regular-season pitches descending, MLBAM ID ascending for ties",
+  "pitchers": 100,
+  "pitch_rows": 259110,
+  "original_50_preserved": true,
+  "cohort": [
+    {
+      "mlbam_id": 645261,
+      "name": "Sandy Alcantara",
+      "pitch_rows": 3293
+    },
+    {
+      "mlbam_id": 650911,
+      "name": "Cristopher S\u00e1nchez",
+      "pitch_rows": 3158
+    },
+    {
+      "mlbam_id": 593958,
+      "name": "Eduardo Rodriguez",
+      "pitch_rows": 3067
+    },
+    {
+      "mlbam_id": 693645,
+      "name": "Cam Schlittler",
+      "pitch_rows": 3041
+    },
+    {
+      "mlbam_id": 608379,
+      "name": "Michael Wacha",
+      "pitch_rows": 3028
+    },
+    {
+      "mlbam_id": 592332,
+      "name": "Kevin Gausman",
+      "pitch_rows": 3003
+    },
+    {
+      "mlbam_id": 671737,
+      "name": "Taj Bradley",
+      "pitch_rows": 2997
+    },
+    {
+      "mlbam_id": 669302,
+      "name": "Logan Gilbert",
+      "pitch_rows": 2983
+    },
+    {
+      "mlbam_id": 650633,
+      "name": "Michael King",
+      "pitch_rows": 2981
+    },
+    {
+      "mlbam_id": 676440,
+      "name": "Tanner Bibee",
+      "pitch_rows": 2968
+    },
+    {
+      "mlbam_id": 669022,
+      "name": "MacKenzie Gore",
+      "pitch_rows": 2962
+    },
+    {
+      "mlbam_id": 668909,
+      "name": "Gavin Williams",
+      "pitch_rows": 2960
+    },
+    {
+      "mlbam_id": 642547,
+      "name": "Freddy Peralta",
+      "pitch_rows": 2959
+    },
+    {
+      "mlbam_id": 672282,
+      "name": "Reid Detmers",
+      "pitch_rows": 2958
+    },
+    {
+      "mlbam_id": 800048,
+      "name": "Parker Messick",
+      "pitch_rows": 2948
+    },
+    {
+      "mlbam_id": 605400,
+      "name": "Aaron Nola",
+      "pitch_rows": 2946
+    },
+    {
+      "mlbam_id": 667755,
+      "name": "Jos\u00e9 Soriano",
+      "pitch_rows": 2916
+    },
+    {
+      "mlbam_id": 690997,
+      "name": "Nolan McLean",
+      "pitch_rows": 2914
+    },
+    {
+      "mlbam_id": 669358,
+      "name": "Shane Baz",
+      "pitch_rows": 2911
+    },
+    {
+      "mlbam_id": 656302,
+      "name": "Dylan Cease",
+      "pitch_rows": 2895
+    },
+    {
+      "mlbam_id": 702070,
+      "name": "Noah Cameron",
+      "pitch_rows": 2893
+    },
+    {
+      "mlbam_id": 694973,
+      "name": "Paul Skenes",
+      "pitch_rows": 2890
+    },
+    {
+      "mlbam_id": 680732,
+      "name": "Sean Burke",
+      "pitch_rows": 2878
+    },
+    {
+      "mlbam_id": 666200,
+      "name": "Jes\u00fas Luzardo",
+      "pitch_rows": 2864
+    },
+    {
+      "mlbam_id": 607625,
+      "name": "Seth Lugo",
+      "pitch_rows": 2858
+    },
+    {
+      "mlbam_id": 671096,
+      "name": "Andrew Abbott",
+      "pitch_rows": 2858
+    },
+    {
+      "mlbam_id": 592662,
+      "name": "Robbie Ray",
+      "pitch_rows": 2854
+    },
+    {
+      "mlbam_id": 656492,
+      "name": "Foster Griffin",
+      "pitch_rows": 2833
+    },
+    {
+      "mlbam_id": 684007,
+      "name": "Shota Imanaga",
+      "pitch_rows": 2810
+    },
+    {
+      "mlbam_id": 663903,
+      "name": "Brady Singer",
+      "pitch_rows": 2801
+    },
+    {
+      "mlbam_id": 641743,
+      "name": "Anthony Kay",
+      "pitch_rows": 2788
+    },
+    {
+      "mlbam_id": 676917,
+      "name": "Cade Cavalli",
+      "pitch_rows": 2777
+    },
+    {
+      "mlbam_id": 700241,
+      "name": "Michael McGreevy",
+      "pitch_rows": 2774
+    },
+    {
+      "mlbam_id": 664285,
+      "name": "Framber Valdez",
+      "pitch_rows": 2768
+    },
+    {
+      "mlbam_id": 669923,
+      "name": "George Kirby",
+      "pitch_rows": 2758
+    },
+    {
+      "mlbam_id": 676282,
+      "name": "Joey Cantillo",
+      "pitch_rows": 2748
+    },
+    {
+      "mlbam_id": 594798,
+      "name": "Jacob deGrom",
+      "pitch_rows": 2735
+    },
+    {
+      "mlbam_id": 808967,
+      "name": "Yoshinobu Yamamoto",
+      "pitch_rows": 2734
+    },
+    {
+      "mlbam_id": 694738,
+      "name": "Landen Roupp",
+      "pitch_rows": 2712
+    },
+    {
+      "mlbam_id": 669432,
+      "name": "Trevor Rogers",
+      "pitch_rows": 2689
+    },
+    {
+      "mlbam_id": 696149,
+      "name": "Bubba Chandler",
+      "pitch_rows": 2686
+    },
+    {
+      "mlbam_id": 691587,
+      "name": "Eury P\u00e9rez",
+      "pitch_rows": 2673
+    },
+    {
+      "mlbam_id": 693433,
+      "name": "Bryan Woo",
+      "pitch_rows": 2667
+    },
+    {
+      "mlbam_id": 656876,
+      "name": "Drew Rasmussen",
+      "pitch_rows": 2660
+    },
+    {
+      "mlbam_id": 554430,
+      "name": "Zack Wheeler",
+      "pitch_rows": 2649
+    },
+    {
+      "mlbam_id": 694819,
+      "name": "Jacob Misiorowski",
+      "pitch_rows": 2647
+    },
+    {
+      "mlbam_id": 663567,
+      "name": "Peter Lambert",
+      "pitch_rows": 2643
+    },
+    {
+      "mlbam_id": 669467,
+      "name": "Andre Pallante",
+      "pitch_rows": 2642
+    },
+    {
+      "mlbam_id": 701542,
+      "name": "Will Warren",
+      "pitch_rows": 2642
+    },
+    {
+      "mlbam_id": 680694,
+      "name": "Kyle Bradish",
+      "pitch_rows": 2629
+    },
+    {
+      "mlbam_id": 518876,
+      "name": "Merrill Kelly",
+      "pitch_rows": 2621
+    },
+    {
+      "mlbam_id": 669461,
+      "name": "Matthew Liberatore",
+      "pitch_rows": 2610
+    },
+    {
+      "mlbam_id": 621111,
+      "name": "Walker Buehler",
+      "pitch_rows": 2606
+    },
+    {
+      "mlbam_id": 519242,
+      "name": "Chris Sale",
+      "pitch_rows": 2574
+    },
+    {
+      "mlbam_id": 695505,
+      "name": "Chase Burns",
+      "pitch_rows": 2569
+    },
+    {
+      "mlbam_id": 687064,
+      "name": "Brandon Young",
+      "pitch_rows": 2530
+    },
+    {
+      "mlbam_id": 607259,
+      "name": "Nick Martinez",
+      "pitch_rows": 2524
+    },
+    {
+      "mlbam_id": 608372,
+      "name": "Tomoyuki Sugano",
+      "pitch_rows": 2522
+    },
+    {
+      "mlbam_id": 677958,
+      "name": "Kumar Rocker",
+      "pitch_rows": 2496
+    },
+    {
+      "mlbam_id": 640455,
+      "name": "Sean Manaea",
+      "pitch_rows": 2493
+    },
+    {
+      "mlbam_id": 657277,
+      "name": "Logan Webb",
+      "pitch_rows": 2488
+    },
+    {
+      "mlbam_id": 700712,
+      "name": "Walbert Ure\u00f1a",
+      "pitch_rows": 2481
+    },
+    {
+      "mlbam_id": 656849,
+      "name": "David Peterson",
+      "pitch_rows": 2476
+    },
+    {
+      "mlbam_id": 543243,
+      "name": "Sonny Gray",
+      "pitch_rows": 2474
+    },
+    {
+      "mlbam_id": 605488,
+      "name": "Jeffrey Springs",
+      "pitch_rows": 2464
+    },
+    {
+      "mlbam_id": 657746,
+      "name": "Joe Ryan",
+      "pitch_rows": 2441
+    },
+    {
+      "mlbam_id": 607200,
+      "name": "Erick Fedde",
+      "pitch_rows": 2413
+    },
+    {
+      "mlbam_id": 677952,
+      "name": "Braxton Ashcraft",
+      "pitch_rows": 2413
+    },
+    {
+      "mlbam_id": 641816,
+      "name": "Tyler Mahle",
+      "pitch_rows": 2402
+    },
+    {
+      "mlbam_id": 547179,
+      "name": "Michael Lorenzen",
+      "pitch_rows": 2400
+    },
+    {
+      "mlbam_id": 669160,
+      "name": "Dustin May",
+      "pitch_rows": 2399
+    },
+    {
+      "mlbam_id": 624133,
+      "name": "Ranger Suarez",
+      "pitch_rows": 2384
+    },
+    {
+      "mlbam_id": 656550,
+      "name": "Grant Holmes",
+      "pitch_rows": 2382
+    },
+    {
+      "mlbam_id": 622491,
+      "name": "Luis Castillo",
+      "pitch_rows": 2367
+    },
+    {
+      "mlbam_id": 669373,
+      "name": "Tarik Skubal",
+      "pitch_rows": 2356
+    },
+    {
+      "mlbam_id": 681517,
+      "name": "Kyle Leahy",
+      "pitch_rows": 2328
+    },
+    {
+      "mlbam_id": 663436,
+      "name": "Davis Martin",
+      "pitch_rows": 2318
+    },
+    {
+      "mlbam_id": 672456,
+      "name": "Keider Montero",
+      "pitch_rows": 2305
+    },
+    {
+      "mlbam_id": 695076,
+      "name": "Rhett Lowder",
+      "pitch_rows": 2296
+    },
+    {
+      "mlbam_id": 801139,
+      "name": "Payton Tolle",
+      "pitch_rows": 2282
+    },
+    {
+      "mlbam_id": 677960,
+      "name": "Ryan Weathers",
+      "pitch_rows": 2280
+    },
+    {
+      "mlbam_id": 693821,
+      "name": "Bryce Elder",
+      "pitch_rows": 2245
+    },
+    {
+      "mlbam_id": 527048,
+      "name": "Mart\u00edn P\u00e9rez",
+      "pitch_rows": 2244
+    },
+    {
+      "mlbam_id": 607067,
+      "name": "Colin Rea",
+      "pitch_rows": 2226
+    },
+    {
+      "mlbam_id": 681190,
+      "name": "Randy V\u00e1squez",
+      "pitch_rows": 2226
+    },
+    {
+      "mlbam_id": 682052,
+      "name": "Jacob Lopez",
+      "pitch_rows": 2226
+    },
+    {
+      "mlbam_id": 543135,
+      "name": "Nathan Eovaldi",
+      "pitch_rows": 2220
+    },
+    {
+      "mlbam_id": 607536,
+      "name": "Kyle Freeland",
+      "pitch_rows": 2187
+    },
+    {
+      "mlbam_id": 669372,
+      "name": "J.T. Ginn",
+      "pitch_rows": 2185
+    },
+    {
+      "mlbam_id": 676106,
+      "name": "Emerson Hancock",
+      "pitch_rows": 2171
+    },
+    {
+      "mlbam_id": 680736,
+      "name": "Justin Wrobleski",
+      "pitch_rows": 2137
+    },
+    {
+      "mlbam_id": 691725,
+      "name": "Andrew Painter",
+      "pitch_rows": 2126
+    },
+    {
+      "mlbam_id": 693855,
+      "name": "Ian Seymour",
+      "pitch_rows": 2123
+    },
+    {
+      "mlbam_id": 805673,
+      "name": "Zebby Matthews",
+      "pitch_rows": 2117
+    },
+    {
+      "mlbam_id": 690986,
+      "name": "Kyle Harrison",
+      "pitch_rows": 2106
+    },
+    {
+      "mlbam_id": 808963,
+      "name": "Roki Sasaki",
+      "pitch_rows": 2100
+    },
+    {
+      "mlbam_id": 641927,
+      "name": "Bailey Ober",
+      "pitch_rows": 2099
+    },
+    {
+      "mlbam_id": 663554,
+      "name": "Casey Mize",
+      "pitch_rows": 2083
+    },
+    {
+      "mlbam_id": 669387,
+      "name": "Carmen Mlodzinski",
+      "pitch_rows": 2080
+    },
+    {
+      "mlbam_id": 687570,
+      "name": "Connor Prielipp",
+      "pitch_rows": 2067
+    }
+  ],
+  "league_reference_hashes": {
+    "league_pitch_roles_2025.json": "1bfc3e33b9e9b629e90f6eada1038887eea36a71a698317df710fb3b068013fd",
+    "league_pitch_roles_2026.json": "23aea893b98db8cab6fdc7434dc7bce9a911f35f1358780c5e633904c9c153c5",
+    "league_location_2026.json.gz": "eb09bc3ce164730186ce699c7c3443150a8339626dff1775ec6639b8a9d3ec99",
+    "league_movement_2026.b85": "afcfc905ce8aadac1ce08edc9dad418b06a4b964faf12f89eb181f52977acb20",
+    "vaa_adj_reference_2025.json": "4bb48fb14f5a11f435236c26d409ae88349bf58fd2401e3aae3200c9ad83d6dd",
+    "haaaa_reference_2025.json": "33cdb49c050e67abf2356478dcbba74c8d41419cc2a69118016236ba4483443c"
+  },
+  "video": {
+    "players": 100,
+    "pitch_rows": 259110,
+    "links": 258979,
+    "coverage_pct": 99.9494,
+    "bytes": 37634048,
+    "sha256": "ab6dbad02817011611f77eb2037e16fdb430e09967af79572174b18e9ccd9c4c",
+    "clip_playability_verified": false
+  },
+  "validation": {
+    "local_endpoint_pairs": 1000,
+    "local_endpoint_failures": 0,
+    "neon_verified_tables": 7,
+    "neon_exact_pitch_rows": 259110,
+    "neon_pitch_row_mismatches": 0,
+    "canonical_pitch_sha256": "eebb2d7d204fd0a293fae490670ca6eb6c0e01a3023c02e3f04dadcdd3bd2557",
+    "league_references_verified": 6,
+    "hosted_validation": "pending",
+    "docker_candidate": {
+      "status": "PITCHER_100_DOCKER_CANDIDATE_PASS",
+      "pitchers": 100,
+      "pitch_rows": 259110,
+      "video_pitchers_verified": 100,
+      "video_links_verified": 258979,
+      "statistical_endpoint_pairs": 48,
+      "concurrent_requests_verified": 12,
+      "audited_requests": 160,
+      "memory_limit_mib": 512,
+      "peak_memory_mib": 343.33,
+      "oom_events": 0,
+      "oom_kills": 0,
+      "database_read_only_verified": true,
+      "failures": 0
+    }
+  }
+}
