@@ -84,8 +84,8 @@
           bar.setAttribute("aria-label", label + " similarity percentile");
           bar.title = "Higher percentile means smaller observed separation, not greater effectiveness.";
           tile.title += " " + count(m.peer_n) + " qualified peers. Higher similarity percentile means smaller separation, not effectiveness.";
-          tile.append(bar, node("small", m.percentile.toFixed(1) + " similarity pct."));
-        } else tile.append(node("small", "Similarity pct. —", "tunneling-muted"));
+          tile.append(bar, node("small", "Percentile: " + m.percentile.toFixed(1)));
+        } else tile.append(node("small", "Percentile: —", "tunneling-muted"));
       } else {
         const ref = medians?.[key];
         if (valid(ref?.value) && ref.peer_n >= 20) {
