@@ -5,7 +5,7 @@ import json
 import pytest
 from flask import Flask
 
-from app.blueprints.tunneling import tunneling_blueprint, _load, _league_medians
+from app.blueprints.tunneling import tunneling_blueprint, _load, _league_medians, _verified_filtered_engine, VALIDATED_SANITIZED_RELEASE
 
 
 @pytest.fixture
@@ -122,3 +122,30 @@ def test_neutral_league_medians_are_pitcher_weighted_and_metric_qualified():
     assert ref["plate_sep"] == {"value": 19.5, "peer_n": 20}
     assert ref["gain"] == {"value": None, "peer_n": 19}
     assert ref["flight_delta"] == {"value": 49.0, "peer_n": 20}
+
+
+def test_sanitized_phase8b_engine_provenance_is_bound_to_exact_release():
+    from copy import deepcopy
+    expected = VALIDATED_SANITIZED_RELEASE
+    manifest = {"leaderboards": {"summary_sha256": expected["summary_sha256"]},
+                "source_audit_sha256": expected["source_audit_sha256"]}
+    summary = {key: expected[key] for key in ("source_report_sha256", "source_leaderboards_sha256")}
+    digest = expected["manifest_sha256"]
+    assert _verified_filtered_engine(manifest, summary, digest)
+    assert not _verified_filtered_engine(manifest, summary, "0" * 64)
+    for key in summary:
+        altered = dict(summary, **{key: "0" * 64})
+        assert not _verified_filtered_engine(manifest, altered, digest)
+    altered = deepcopy(manifest)
+    altered["leaderboards"]["summary_sha256"] = "0" * 64
+    assert not _verified_filtered_engine(altered, summary, digest)
+    altered = dict(manifest, source_audit_sha256="0" * 64)
+    assert not _verified_filtered_engine(altered, summary, digest)
+    assert not _verified_filtered_engine(manifest, {}, digest)
+    with_provenance = dict(summary, source_feature_provenance={
+        "feature_code_sha256": expected["feature_code_sha256"],
+        "source_audit_sha256": expected["source_audit_sha256"],
+    })
+    assert _verified_filtered_engine(manifest, with_provenance, digest)
+    with_provenance["source_feature_provenance"]["feature_code_sha256"] = "0" * 64
+    assert not _verified_filtered_engine(manifest, with_provenance, digest)
