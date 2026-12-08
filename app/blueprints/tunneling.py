@@ -98,6 +98,8 @@ td,th{border-color:#dce1e6}th{background:#f7f8fa}
 .timeReadout{color:#0b6877}a{color:#0b6877}
 #stage{background:#101820;border-color:#c9d0d7}
 #status,#playStatus{color:#66727e}
+/* Dashboard-only: retain DOM hooks for the shared visualizer engine. */
+#perceptualPanel,#researchLink{display:none!important}
 </style>"""
 
 
