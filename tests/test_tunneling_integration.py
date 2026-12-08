@@ -5,7 +5,7 @@ import json
 import pytest
 from flask import Flask
 
-from app.blueprints.tunneling import tunneling_blueprint, _load
+from app.blueprints.tunneling import tunneling_blueprint, _load, _league_medians
 
 
 @pytest.fixture
@@ -91,7 +91,7 @@ def test_only_expected_assets_and_same_origin_frame(candidate):
     assert frame.headers["X-Frame-Options"] == "SAMEORIGIN"
     assert frame.headers["Content-Security-Policy"] == "frame-ancestors 'self'"
     assert b"#0b6877" in frame.data
-    assert b"#perceptualPanel,#researchLink{display:none!important}" in frame.data
+    assert b"#perceptualPanel,#researchLink,header h1 small{display:none!important}" in frame.data
     shard = client.get("/pitch-tunneling/assets/pitches/2025/123.json.gz")
     assert shard.status_code == 200 and shard.data == b"fixture"
     assert shard.mimetype == "application/gzip"
@@ -99,3 +99,26 @@ def test_only_expected_assets_and_same_origin_frame(candidate):
     for path in ("private.txt", "assets/pitcher_tunneling_summary.json",
                  "assets/pitches/2025/456.json.gz", "../README.md"):
         assert client.get("/pitch-tunneling/" + path).status_code == 404
+
+
+def test_neutral_league_medians_are_pitcher_weighted_and_metric_qualified():
+    policy = {"min_reference_pairs": 100, "min_metric_pairs": 100, "min_peers": 20}
+    rows = {}
+    for i in range(20):
+        rows[str(i)] = {"metrics": {
+            "angle_150": {"n": 100},
+            "plate_sep": {"n": 100 + i * 100, "value": 10 + i},
+            "gain": {"n": 99 if i == 0 else 100, "value": i},
+            "flight_delta": {"n": 100, "value": 30 + 2 * i},
+        }}
+    rows["below_threshold"] = {"metrics": {
+        "angle_150": {"n": 99}, "plate_sep": {"n": 1000, "value": 1000},
+        "flight_delta": {"n": 1000, "value": 1000},
+    }}
+    rows["nonfinite"] = {"metrics": {
+        "angle_150": {"n": 100}, "plate_sep": {"n": 100, "value": float("nan")}
+    }}
+    ref = _league_medians(rows, policy)
+    assert ref["plate_sep"] == {"value": 19.5, "peer_n": 20}
+    assert ref["gain"] == {"value": None, "peer_n": 19}
+    assert ref["flight_delta"] == {"value": 49.0, "peer_n": 20}
