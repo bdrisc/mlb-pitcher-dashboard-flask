@@ -16,6 +16,7 @@ from app.services.filters import FilterValidationError, parse_pitch_filters
 from app.services.tunneling_scope import FEATURE_SHA256, filtered_season
 from app.services.tunneling_filter_index import indexed_season
 from app.services.tunneling_release_scope import public_cohort, restrict_candidate
+from app.services.tunneling_scoped_package import load_package, AUDIT_SHA, SCOPE
 
 tunneling_blueprint = Blueprint("tunneling", __name__)
 SCHEMA = "tunneling-export-1"
@@ -87,9 +88,26 @@ def _load(root, expected):
     return manifest, summary, files
 
 
+def _scoped_package():
+    # Ambiguous or mixed full/scoped configuration must fail closed.
+    config = current_app.config
+    if (config.get("APP_ENV") != "development" or
+            config.get("TUNNELING_REHEARSAL_SCOPE") != "public100" or
+            config.get("TUNNELING_SITE_DIR") or config.get("TUNNELING_FILTER_INDEX_DIR")):
+        raise ValueError("Invalid scoped package configuration")
+    return load_package(config["TUNNELING_PACKAGE_DIR"], config.get("TUNNELING_PACKAGE_SHA256", ""))
+
+
 def _candidate():
     if current_app.config.get("APP_ENV") != "development":
         return None
+    if current_app.config.get("TUNNELING_PACKAGE_DIR"):
+        try:
+            package = _scoped_package()
+            return package.root / "replay", {**package.manifest, "source_audit_sha256": AUDIT_SHA}, package.summary, package.files
+        except (OSError, ValueError, KeyError, TypeError):
+            current_app.logger.warning("Scoped tunneling package unavailable or invalid")
+            return None
     configured = current_app.config.get("TUNNELING_SITE_DIR")
     expected = current_app.config.get("TUNNELING_MANIFEST_SHA256", "")
     if not configured or not re.fullmatch(r"[0-9a-f]{64}", expected):
@@ -153,8 +171,9 @@ def pitcher_tunneling(pitcher_id):
     replay = [y for y in years if (y, pid) in files and files[y, pid]["replay_eligible"] > 0]
     if not rows and not replay:
         return jsonify(status="unavailable", message="No tunneling data for this pitcher and season."), 200
+    scoped = summary.get("scope") == SCOPE
     if filtered:
-        if not _verified_filtered_engine(manifest, summary, current_app.config.get("TUNNELING_MANIFEST_SHA256")):
+        if not scoped and not _verified_filtered_engine(manifest, summary, current_app.config.get("TUNNELING_MANIFEST_SHA256")):
             return jsonify(status="unavailable", message="Filtered engine version does not match this release."), 200
         result, selected_years, scope = {}, [], {"current": [], "previous": {}}
         try:
@@ -163,7 +182,9 @@ def pitcher_tunneling(pitcher_id):
                 if file is None:
                     continue
                 index_root = current_app.config.get("TUNNELING_FILTER_INDEX_DIR")
-                if index_root:
+                if scoped:
+                    row, identities = _scoped_package().filtered(y, pid, filters)
+                elif index_root:
                     # Never silently fall back to expensive geometry if an index
                     # is configured but invalid. Fail closed.
                     row, identities = indexed_season(
@@ -189,7 +210,8 @@ def pitcher_tunneling(pitcher_id):
     return jsonify(status="ok", scope="full_season", seasons=rows, replay_seasons=replay,
                    embed_url=url_for("tunneling.asset", relative="index.html"),
                    policy=summary["policy"], source_audit_sha256=manifest["source_audit_sha256"],
-                   league_medians={y: _league_medians(summary["seasons"][y], summary["policy"]) for y in rows})
+                   league_medians={y: (summary["league_medians"][y] if scoped else
+                       _league_medians(summary["seasons"][y], summary["policy"])) for y in rows})
 
 
 THEME = """<style>
@@ -299,7 +321,8 @@ def asset(relative):
     candidate = _candidate()
     if candidate is None:
         abort(404)
-    root, manifest, _, files = candidate
+    root, manifest, summary, files = candidate
+    scoped = summary.get("scope") == SCOPE
     fixed = {"index.html", "static_api.js", "assets/manifest.json", "assets/batter_names.json"}
     match = SHARD.fullmatch(relative)
     if relative not in fixed and not (match and tuple(match.groups()) in files):
@@ -307,12 +330,20 @@ def asset(relative):
     path = (root / relative).resolve()
     if not path.is_relative_to(root) or not path.is_file():
         abort(404)
-    if relative == "assets/manifest.json" and current_app.config.get("TUNNELING_REHEARSAL_SCOPE") == "public100":
+    raw = None
+    if scoped:
+        try:
+            raw = _scoped_package().asset(relative)
+        except (ValueError, OSError, KeyError, TypeError):
+            abort(503)
+    if scoped and relative not in ("index.html", "static_api.js"):
+        response = Response(raw, mimetype="application/gzip" if match else "application/json")
+    elif relative == "assets/manifest.json" and current_app.config.get("TUNNELING_REHEARSAL_SCOPE") == "public100":
         counts, _ = public_cohort()
         view, _ = restrict_candidate(manifest, files, counts)
         response = jsonify(view)
     elif relative == "index.html":
-        html = compact_camera(path.read_text(encoding="utf-8"))
+        html = compact_camera(raw.decode("utf-8") if scoped else path.read_text(encoding="utf-8"))
         if request.args.get("scope") == "filtered":
             marker = "l.append(c,dot,tx);return l"
             if html.count(marker) != 1:
@@ -323,7 +354,7 @@ def asset(relative):
         response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
     elif relative == "static_api.js":
         try:
-            response = Response(scoped_transport(path.read_text(encoding="utf-8")), mimetype="application/javascript")
+            response = Response(scoped_transport(raw.decode("utf-8") if scoped else path.read_text(encoding="utf-8")), mimetype="application/javascript")
         except ValueError:
             abort(503)
     else:
