@@ -118,7 +118,7 @@
       status.textContent = "Tunneling data are available for 2025–2026.";
       return;
     }
-    status.textContent = "Loading full-season trajectory data…";
+    status.textContent = filters.size ? "Loading filtered trajectory data…" : "Loading full-season trajectory data…";
     request = new AbortController();
     try {
       const url = new URL(section.dataset.tunnelingUrl.replace("/0/tunneling", "/" + pitcher + "/tunneling"), location.href);
