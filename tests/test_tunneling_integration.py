@@ -169,6 +169,10 @@ def test_public_rehearsal_limits_api_and_direct_shard_access(candidate, monkeypa
     manifest["files"].append({"season": 2026, "pitcher": 456, "rows": 2, "replay_eligible": 1})
     raw = json.dumps(manifest).encode()
     path.write_bytes(raw)
+    p2026 = root / "assets/pitches/2026"
+    p2026.mkdir()
+    (p2026 / "123.json.gz").write_bytes(b"allowed fixture")
+    (p2026 / "456.json.gz").write_bytes(b"excluded fixture")
     app.config.update(TUNNELING_REHEARSAL_SCOPE="public100",
                       TUNNELING_MANIFEST_SHA256=hashlib.sha256(raw).hexdigest())
     monkeypatch.setattr(tunneling, "public_cohort", lambda: ({"123": 1}, "fixture"))
@@ -183,6 +187,8 @@ def test_public_rehearsal_limits_api_and_direct_shard_access(candidate, monkeypa
     assert view["coverage"] == "public100-rehearsal"
     assert [(x["season"], x["pitcher"]) for x in view["files"]] == [(2026, 123)]
     assert "leaderboards" not in view
+    allowed = client.get("/pitch-tunneling/assets/pitches/2026/123.json.gz")
+    assert allowed.status_code == 200 and allowed.data == b"allowed fixture"
     for url in ("/pitch-tunneling/assets/pitches/2025/123.json.gz",
                 "/pitch-tunneling/assets/pitches/2026/456.json.gz"):
         assert client.get(url).status_code == 404
