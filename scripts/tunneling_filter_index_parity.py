@@ -16,10 +16,11 @@ import time
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import numpy as np
 from app.services.filters import PitchFilters
-from app.services.tunneling_scope import METRICS, load_shard, _aggregate, matches, pitch_key
+from app.services.tunneling_scope import load_shard, _aggregate, matches, pitch_key
+from app.services.tunneling_index_schema import METRICS, FILTER_FIELDS
 from app.services.tunneling_engine.phase7_features import actual, pack_pairs
 from app.services.tunneling_filter_index import (INDEX_SHA,SOURCE_SHA,SUMMARY_SHA,
-    index_manifest,checked,validate_payload,select_index,FILTER_FIELDS)
+    index_manifest,checked,validate_payload,select_index)
 import gzip
 
 
@@ -78,6 +79,7 @@ def run(site,index,report):
     pair_checks=0
     pair_metric_checks=0
     for year,pid in sorted(cases):
+        report["current_case"]={"season":year,"pitcher":pid}
         key=str(year),str(pid)
         shard,entry=shards[key],entries[key]
         reference=summary["seasons"][key[0]].get(key[1])
@@ -119,6 +121,10 @@ def run(site,index,report):
             checks+=1
         print(f"{year} {pid}: exact pitch and pair identities; filter parity passed",flush=True)
         load_shard.cache_clear()
+        report.update(pitcher_seasons_completed=report.get("pitcher_seasons_completed",0)+1,
+                      pair_identities_verified=pair_checks,pair_metric_values_verified=pair_metric_checks,
+                      filter_cases_verified=checks,filtered_metric_checks=metric_checks)
+    report.pop("current_case",None)
     report.update(status="PASS",pitcher_seasons_recomputed=len(cases),pair_identities_verified=pair_checks,
                   pair_metric_values_verified=pair_metric_checks,filter_cases_verified=checks,
                   filtered_metric_checks=metric_checks,max_absolute_filtered_mean_gap=max_gap,
