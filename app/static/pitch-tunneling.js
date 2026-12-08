@@ -46,18 +46,21 @@
       if (!doc?.body) return;
       const resize = () => {
         const main = doc.querySelector("main");
-        if (main) frame.style.height = Math.max(700, Math.ceil(main.getBoundingClientRect().height) + 12) + "px";
+        if (main && main.getBoundingClientRect().height > 0) frame.style.height = Math.ceil(main.getBoundingClientRect().height) + 12 + "px";
       };
       observer = new ResizeObserver(resize);
-      observer.observe(doc.body);
+      observer.observe(doc.querySelector("main") || doc.body);
       resize();
     } catch (_) { /* Fixed-height iframe remains usable if resizing is blocked. */ }
   });
-  function seasonCard(year, row) {
+  function seasonCard(year, row, showYear) {
     const card = node("div", "", "tunneling-season");
-    card.append(node("h3", year + " · Full season"));
     const coverage = valid(row.coverage_150) ? (100 * row.coverage_150).toFixed(1) + "%" : "—";
-    card.append(node("p", count(row.pairs) + " consecutive pairs · " + coverage + " 150-ms coverage", "tunneling-muted"));
+    const scope = year + " full regular season · " + count(row.pairs) + " consecutive pairs · " + coverage + " 150-ms coverage. Other dashboard sample filters do not apply.";
+    card.title = scope;
+    card.setAttribute("role", "group");
+    card.setAttribute("aria-label", scope);
+    if (showYear) card.append(node("h3", year));
     const grid = node("div", "", "tunneling-metric-grid");
     for (const [key, label, unit, digits] of metrics) {
       const m = row.metrics?.[key] || {};
@@ -73,6 +76,7 @@
           bar.max = 100;
           bar.value = m.percentile;
           bar.setAttribute("aria-label", label + " similarity percentile");
+          bar.title = "Higher percentile means smaller observed separation, not greater effectiveness.";
           tile.append(bar, node("small", m.percentile.toFixed(1) + " similarity percentile · " + count(m.peer_n) + " peers"));
         } else tile.append(node("small", "Similarity percentile unavailable", "tunneling-muted"));
       }
@@ -106,7 +110,7 @@
         status.textContent = data.message || "Tunneling data unavailable.";
         return;
       }
-      for (const [year, row] of Object.entries(data.seasons).sort()) summaries.append(seasonCard(year, row));
+      for (const [year, row] of Object.entries(data.seasons).sort()) summaries.append(seasonCard(year, row, season === "all"));
       status.textContent = Object.keys(data.seasons).length ? "" : "No consecutive-pitch summary for this selection.";
       if (data.replay_seasons?.length) {
         const replay = new URL(data.embed_url, location.href);
