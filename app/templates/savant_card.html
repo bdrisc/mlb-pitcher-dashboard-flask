@@ -369,8 +369,7 @@
 
       <section class="dashboard-section" id="pitch-tunneling-section" aria-labelledby="tunneling-heading"
         data-tunneling-url="{{ url_for('tunneling.pitcher_tunneling', pitcher_id=0) }}">
-        <div class="section-heading"><div><h2 id="tunneling-heading">Pitch Tunneling</h2></div></div>
-        <p class="tunneling-muted">Full regular-season trajectory similarity. Dashboard sample filters other than pitcher and season do not apply. Higher similarity percentiles mean smaller separation, not greater effectiveness.</p>
+        <div class="section-heading"><div><h2 id="tunneling-heading" title="Full regular-season data for the selected pitcher and season; other dashboard sample filters do not apply. Similarity percentiles describe smaller separation, not effectiveness.">Pitch Tunneling</h2></div></div>
         <p id="tunneling-status" role="status" aria-live="polite"></p>
         <div id="tunneling-summaries"></div>
         <a id="tunneling-launch" target="_blank" rel="noopener" hidden>Open visualizer in a new tab</a>
