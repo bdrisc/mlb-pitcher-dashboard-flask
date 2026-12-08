@@ -6,7 +6,9 @@ No pitch geometry or percentile calculations are duplicated here.
 from functools import lru_cache
 from hashlib import sha256
 import json
+import math
 import re
+from statistics import median
 from pathlib import Path
 
 from flask import Blueprint, abort, current_app, jsonify, request, send_file, url_for
@@ -65,6 +67,27 @@ def _candidate():
         return None
 
 
+def _league_medians(rows, policy):
+    """Neutral, pitcher-weighted same-season reference, not an effectiveness rank."""
+    reference_min = policy.get("min_reference_pairs", 100)
+    metric_min = policy.get("min_metric_pairs", 100)
+    min_peers = policy.get("min_peers", 20)
+    result = {}
+    for key in ("plate_sep", "gain", "flight_delta"):
+        values = []
+        for row in rows.values():
+            metrics = row.get("metrics", {})
+            metric = metrics.get(key, {})
+            value = metric.get("value")
+            if (metrics.get("angle_150", {}).get("n", 0) >= reference_min
+                    and metric.get("n", 0) >= metric_min
+                    and isinstance(value, (int, float)) and math.isfinite(value)):
+                values.append(value)
+        result[key] = {"value": median(values) if len(values) >= min_peers else None,
+                       "peer_n": len(values)}
+    return result
+
+
 @tunneling_blueprint.get("/api/v1/pitchers/<int:pitcher_id>/tunneling")
 def pitcher_tunneling(pitcher_id):
     season = request.args.get("season", "all")
@@ -82,7 +105,8 @@ def pitcher_tunneling(pitcher_id):
         return jsonify(status="unavailable", message="No tunneling data for this pitcher and season."), 200
     return jsonify(status="ok", scope="full_season", seasons=rows, replay_seasons=replay,
                    embed_url=url_for("tunneling.asset", relative="index.html"),
-                   policy=summary["policy"], source_audit_sha256=manifest["source_audit_sha256"])
+                   policy=summary["policy"], source_audit_sha256=manifest["source_audit_sha256"],
+                   league_medians={y: _league_medians(summary["seasons"][y], summary["policy"]) for y in rows})
 
 
 THEME = """<style>
@@ -99,7 +123,23 @@ td,th{border-color:#dce1e6}th{background:#f7f8fa}
 #stage{background:#101820;border-color:#c9d0d7}
 #status,#playStatus{color:#66727e}
 /* Dashboard-only: retain DOM hooks for the shared visualizer engine. */
-#perceptualPanel,#researchLink{display:none!important}
+#perceptualPanel,#researchLink,header h1 small{display:none!important}
+header{margin-bottom:4px}
+.workspace,.sidebar{gap:5px}
+.workspaceLayout{gap:8px}
+#stage:not(:fullscreen) canvas{aspect-ratio:2.85/1}
+.grid>section{padding:7px;align-self:stretch;min-height:0}
+#pitches{max-height:88px;overflow-y:auto}
+.grid .scroll{max-height:100px;overflow:auto}
+.grid .pitch{padding:3px 1px}
+.grid td,.grid th{padding:3px 5px}
+.replayPanel{padding:5px 8px}
+.transport{gap:5px}
+.transport button{padding:4px 7px;min-height:26px}
+#scrub{margin-top:3px}
+.timelineDetails{margin-top:3px}
+.advanced{padding:6px 9px}
+@media(max-width:850px){#stage:not(:fullscreen) canvas{aspect-ratio:2.2/1}}
 </style>"""
 
 
