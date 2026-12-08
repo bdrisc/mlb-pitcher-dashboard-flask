@@ -157,3 +157,53 @@ def test_embedded_camera_defaults_are_compact_and_only_change_fov():
               "pitcher:{eye:[0,66.2,7.0],target:[0,3.4,2.35],fov:21}")
     assert compact_camera(source) == source.replace("fov:24", "fov:22").replace("fov:21", "fov:20")
     assert compact_camera("unrecognized camera preset") == "unrecognized camera preset"
+
+
+def test_public_rehearsal_limits_api_and_direct_shard_access(candidate, monkeypatch):
+    from app.blueprints import tunneling
+    app, root = candidate
+    path = root / "assets/manifest.json"
+    manifest = json.loads(path.read_bytes())
+    manifest["files"][0]["rows"] = 200
+    manifest["files"][1]["rows"] = 1
+    manifest["files"].append({"season": 2026, "pitcher": 456, "rows": 2, "replay_eligible": 1})
+    raw = json.dumps(manifest).encode()
+    path.write_bytes(raw)
+    app.config.update(TUNNELING_REHEARSAL_SCOPE="public100",
+                      TUNNELING_MANIFEST_SHA256=hashlib.sha256(raw).hexdigest())
+    monkeypatch.setattr(tunneling, "public_cohort", lambda: ({"123": 1}, "fixture"))
+    client = app.test_client()
+    result = client.get("/api/v1/pitchers/123/tunneling?season=all").get_json()
+    assert result["status"] == "ok" and result["replay_seasons"] == ["2026"]
+    assert result["seasons"] == {}
+    for url in ("/api/v1/pitchers/123/tunneling?season=2025",
+                "/api/v1/pitchers/456/tunneling?season=2026"):
+        assert client.get(url).get_json()["status"] == "unavailable"
+    view = client.get("/pitch-tunneling/assets/manifest.json").get_json()
+    assert view["coverage"] == "public100-rehearsal"
+    assert [(x["season"], x["pitcher"]) for x in view["files"]] == [(2026, 123)]
+    assert "leaderboards" not in view
+    for url in ("/pitch-tunneling/assets/pitches/2025/123.json.gz",
+                "/pitch-tunneling/assets/pitches/2026/456.json.gz"):
+        assert client.get(url).status_code == 404
+    app.config["APP_ENV"] = "production"
+    assert client.get("/pitch-tunneling/assets/manifest.json").status_code == 404
+    assert client.get("/api/v1/pitchers/123/tunneling").get_json()["status"] == "unavailable"
+
+
+def test_public_rehearsal_preserves_reference_and_rejects_missing_rows():
+    from app.services.tunneling_release_scope import restrict_candidate
+    manifest = {"index_status": {"mode": "full"}, "leaderboards": {"summary_sha256": "original"},
+                "files": []}
+    files = {("2025", "123"): {"rows": 200, "season": 2025, "pitcher": 123},
+             ("2026", "123"): {"rows": 300, "season": 2026, "pitcher": 123},
+             ("2026", "456"): {"rows": 400, "season": 2026, "pitcher": 456}}
+    view, selected = restrict_candidate(manifest, files, {"123": 300})
+    assert set(selected) == {("2026", "123")}
+    assert view["index_status"]["seasons"] == [{"season": 2026, "rows": 300}]
+    assert manifest["leaderboards"]["summary_sha256"] == "original"
+    assert manifest["index_status"]["mode"] == "full"
+    with pytest.raises(ValueError, match="coverage mismatch"):
+        restrict_candidate(manifest, files, {"123": 301})
+    with pytest.raises(ValueError, match="coverage mismatch"):
+        restrict_candidate(manifest, files, {"999": 300})
