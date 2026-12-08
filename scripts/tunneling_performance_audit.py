@@ -154,6 +154,9 @@ def run(site, report, budget, package=None):
         record = load_pinned(package/"quarantine_manifest.json", PACKAGE_SHA)
         relative = "replay/assets/manifest.json"
         expected_manifest = load_pinned(package/relative, record["files"][relative]["sha256"])
+        # The verified package-only browser projection adds the required nested status.
+        require(expected_manifest["status"]=="PASS", "Unvalidated package manifest")
+        expected_manifest["index_status"]["status"] = "PASS"
         report["package_manifest_sha256"] = PACKAGE_SHA
         report["package_only_mount_verified"] = True
     else:
@@ -236,6 +239,7 @@ def run(site, report, budget, package=None):
                     else:
                         require(value["pitcher_id"] == pid, "Chart identity drift")
                 if kind == "manifest":
+                    require(value["index_status"]["status"] == "PASS", "Browser startup status missing")
                     if expected_manifest is not None:
                         require(value == expected_manifest, "Scoped public manifest drift")
                     else:
