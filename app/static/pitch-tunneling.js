@@ -53,7 +53,7 @@
       resize();
     } catch (_) { /* Fixed-height iframe remains usable if resizing is blocked. */ }
   });
-  function seasonCard(year, row, showYear) {
+  function seasonCard(year, row, showYear, medians) {
     const card = node("div", "", "tunneling-season");
     const coverage = valid(row.coverage_150) ? (100 * row.coverage_150).toFixed(1) + "%" : "—";
     const scope = year + " full regular season · " + count(row.pairs) + " consecutive pairs · " + coverage + " 150-ms coverage. Other dashboard sample filters do not apply.";
@@ -67,7 +67,8 @@
       const tile = node("div", "", "tunneling-metric");
       tile.append(node("span", label, "tunneling-muted"));
       tile.append(node("strong", valid(m.value) ? m.value.toFixed(digits) + " " + unit : "—"));
-      tile.append(node("small", "Valid pairs: " + count(m.n), "tunneling-muted"));
+      tile.title = scope + " Valid pairs for this metric: " + count(m.n) + ".";
+      tile.tabIndex = 0;
       if (["xz_distance", "angle_150", "angle_distance", "mean_150"].includes(key)) {
         const eligible = valid(m.percentile) && m.percentile >= 0 && m.percentile <= 100 &&
           m.n >= 100 && row.metrics?.angle_150?.n >= 100 && m.peer_n >= 20;
@@ -77,9 +78,19 @@
           bar.value = m.percentile;
           bar.setAttribute("aria-label", label + " similarity percentile");
           bar.title = "Higher percentile means smaller observed separation, not greater effectiveness.";
-          tile.append(bar, node("small", m.percentile.toFixed(1) + " similarity percentile · " + count(m.peer_n) + " peers"));
-        } else tile.append(node("small", "Similarity percentile unavailable", "tunneling-muted"));
+          tile.title += " " + count(m.peer_n) + " qualified peers. Higher similarity percentile means smaller separation, not effectiveness.";
+          tile.append(bar, node("small", m.percentile.toFixed(1) + " similarity pct."));
+        } else tile.append(node("small", "Similarity pct. —", "tunneling-muted"));
+      } else {
+        const ref = medians?.[key];
+        if (valid(ref?.value) && ref.peer_n >= 20) {
+          tile.append(node("small", "MLB median: " + ref.value.toFixed(digits) + " " + unit, "tunneling-muted"));
+          tile.title += " MLB median of " + count(ref.peer_n) + " qualified pitcher-season means; larger is not inherently better.";
+        } else {
+          tile.append(node("small", "MLB median: —", "tunneling-muted"));
+        }
       }
+      tile.setAttribute("aria-label", label + ". " + tile.textContent + ". " + tile.title);
       grid.append(tile);
     }
     card.append(grid);
@@ -110,7 +121,7 @@
         status.textContent = data.message || "Tunneling data unavailable.";
         return;
       }
-      for (const [year, row] of Object.entries(data.seasons).sort()) summaries.append(seasonCard(year, row, season === "all"));
+      for (const [year, row] of Object.entries(data.seasons).sort()) summaries.append(seasonCard(year, row, season === "all", data.league_medians?.[year]));
       status.textContent = Object.keys(data.seasons).length ? "" : "No consecutive-pitch summary for this selection.";
       if (data.replay_seasons?.length) {
         const replay = new URL(data.embed_url, location.href);
