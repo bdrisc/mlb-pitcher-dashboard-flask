@@ -213,3 +213,35 @@ def test_public_rehearsal_preserves_reference_and_rejects_missing_rows():
         restrict_candidate(manifest, files, {"123": 301})
     with pytest.raises(ValueError, match="coverage mismatch"):
         restrict_candidate(manifest, files, {"999": 300})
+
+
+def test_verified_scoped_text_matches_full_runtime_newline_handling(candidate, monkeypatch):
+    from types import SimpleNamespace
+    from app.blueprints import tunneling
+
+    app, root = candidate
+    # Preserve the original bytes; compare actual route outputs, not just
+    # normalized output from the audit. Include bare CR and CRLF.
+    html = b"<html>\r\n<head></head>\r<body>Replay\r\nl.append(c,dot,tx);return l</body></html>\r\n"
+    js = (b"const StaticPitchAPI=(()=>{\r\n async function api(path,q={}){"
+          b"let rows=[]; rows=rows.flat().sort(keycmp);\rlet lookup=await names();"
+          b"return rows;}\r\n})();")
+    (root / "index.html").write_bytes(html)
+    (root / "static_api.js").write_bytes(js)
+    client = app.test_client()
+    routes = ("index.html", "index.html?scope=filtered", "static_api.js")
+    original = {}
+    for route in routes:
+        response = client.get("/pitch-tunneling/" + route)
+        assert response.status_code == 200
+        original[route] = response.data
+    package = SimpleNamespace(asset=lambda relative: (root / relative).read_bytes())
+    monkeypatch.setattr(tunneling, "_scoped_package", lambda: package)
+    monkeypatch.setattr(tunneling, "_candidate", lambda: (
+        root, {}, {"scope": tunneling.SCOPE}, {}))
+    for route in routes:
+        response = client.get("/pitch-tunneling/" + route)
+        assert response.status_code == 200
+        assert response.data == original[route]
+    assert (root / "index.html").read_bytes() == html
+    assert (root / "static_api.js").read_bytes() == js
