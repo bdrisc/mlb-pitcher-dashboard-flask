@@ -10,14 +10,12 @@ import json
 import math
 from pathlib import Path
 
-from .tunneling_scope import METRICS, FEATURE_SHA256, matches
+from .tunneling_scope import FEATURE_SHA256, matches
+from .tunneling_index_schema import SCHEMA, METRICS, FILTER_FIELDS
 
 INDEX_SHA = "09f5b8edc92785dcd3381bdc296ecf387bf496502392fcfbfcb53fe78c130a77"
 SOURCE_SHA = "30ae7dd66778ecf12e877f0347622d238bf2d4b13dce24ace775e9b56eac73d8"
 SUMMARY_SHA = "c5e60b15f050cbf9e816676e07cd13c9344c49314f4dffe16b3019f2faf391a7"
-SCHEMA = "tunneling-filter-index-1"
-FILTER_FIELDS = ("key","game_date","pitch_type","stand","balls","strikes",
-                 "inning_topbot","home_team","away_team")
 
 
 def require(ok, message):
@@ -70,8 +68,10 @@ def validate_payload(data, entry, reference):
              data["source_rows"]) == (SCHEMA,entry["season"],entry["pitcher"],
                                      entry["source_shard_sha256"],entry["source_rows"]),
             "Filter index shard identity mismatch")
-    require(tuple(data["filter_fields"])==FILTER_FIELDS and tuple(data["metrics"])==METRICS,
-            "Filter index columns mismatch")
+    require(tuple(data["filter_fields"])==FILTER_FIELDS,
+            "Filter index filter-column order mismatch")
+    require(tuple(data["metrics"])==METRICS,
+            "Filter index metric-column order mismatch")
     pitches,pairs=data["pitches"],data["pairs"]
     require(len(pitches)==entry["actual_pitches"] and len(pairs)==entry["pairs"],
             "Filter index row counts mismatch")
