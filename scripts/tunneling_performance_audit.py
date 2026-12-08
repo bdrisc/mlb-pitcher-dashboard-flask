@@ -21,6 +21,7 @@ LIMIT = 512 * MIB
 CONTAINER = "tunneling-performance-review"
 MANIFEST_SHA = "30ae7dd66778ecf12e877f0347622d238bf2d4b13dce24ace775e9b56eac73d8"
 SUMMARY_SHA = "c5e60b15f050cbf9e816676e07cd13c9344c49314f4dffe16b3019f2faf391a7"
+PACKAGE_SHA = "191b9b908831d7636fbd60ce6817fe1fde295af7fb6df4d66f40960bebdc0a36"
 
 
 def require(condition, message):
@@ -125,7 +126,7 @@ def response_differences(before, after, limit=60):
     return {**counts,"examples":examples}
 
 
-def run(site, report, budget):
+def run(site, report, budget, package=None):
     start = time.monotonic()
     requests, checkpoints = report["requests"], report["checkpoints"]
     initial_container = inspect()
@@ -133,6 +134,26 @@ def run(site, report, budget):
     require(initial_container["running"] and not initial_container["oom_killed"], "Container not healthy")
     require(initial_container["memory"] == LIMIT and initial_container["memory_swap"] == LIMIT
             and initial_container["nano_cpus"] == 100_000_000, "Docker limits not applied")
+    if package is not None:
+        config = json.loads(docker("inspect", CONTAINER))[0]
+        env = dict(v.split("=", 1) for v in config["Config"]["Env"] if "=" in v)
+        require(env.get("TUNNELING_PACKAGE_DIR")=="/tunneling-package" and
+                env.get("TUNNELING_PACKAGE_SHA256")==PACKAGE_SHA and
+                env.get("TUNNELING_REHEARSAL_SCOPE")=="public100" and
+                env.get("APP_ENV")=="development" and
+                not env.get("TUNNELING_SITE_DIR") and not env.get("TUNNELING_FILTER_INDEX_DIR"),
+                "Not the package-only local runtime")
+        mounts = config["Mounts"]
+        require(len(mounts)==1 and mounts[0]["Destination"]=="/tunneling-package"
+                and mounts[0]["Type"]=="bind" and mounts[0]["RW"] is False,
+                "Package-only mount boundary failed")
+        record = load_pinned(package/"quarantine_manifest.json", PACKAGE_SHA)
+        relative = "replay/assets/manifest.json"
+        expected_manifest = load_pinned(package/relative, record["files"][relative]["sha256"])
+        report["package_manifest_sha256"] = PACKAGE_SHA
+        report["package_only_mount_verified"] = True
+    else:
+        expected_manifest = None
     db_check = (
         "import os,psycopg; "
         "c=psycopg.connect(os.environ['DATABASE_URL'].replace('postgresql+psycopg://','postgresql://',1)); "
@@ -159,6 +180,11 @@ def run(site, report, budget):
                       key=lambda r: (-r["rows"], r["pitcher"]))
     require(len(eligible) == 100 and sum(r["rows"] for r in eligible) == 259110, "Wrong cohort")
     lookup = {r["pitcher"]: r for r in eligible}
+    if expected_manifest is not None:
+        fields = ("season","pitcher","name","rows","replay_eligible","gzip_sha256","gzip_bytes")
+        require(sorted(expected_manifest["files"],key=lambda r:r["pitcher"]) ==
+                sorted([{k:r[k] for k in fields} for r in eligible],key=lambda r:r["pitcher"]),
+                "Package manifest/source coverage drift")
     expected_db = sorted([[2026,"R",p,r["rows"]] for p,r in lookup.items()])
     require(sorted(database["cohort"]) == expected_db, "Performance database cohort mismatch")
     report["database_pitcher_seasons"] = len(database["cohort"])
@@ -206,8 +232,11 @@ def run(site, report, budget):
                     else:
                         require(value["pitcher_id"] == pid, "Chart identity drift")
                 if kind == "manifest":
-                    require(sorted(value["files"], key=lambda r: r["pitcher"]) ==
-                            sorted(eligible, key=lambda r: r["pitcher"]), "Public manifest drift")
+                    if expected_manifest is not None:
+                        require(value == expected_manifest, "Scoped public manifest drift")
+                    else:
+                        require(sorted(value["files"], key=lambda r: r["pitcher"]) ==
+                                sorted(eligible, key=lambda r: r["pitcher"]), "Public manifest drift")
             record["status"] = "PASS"
             return record, value
         except Exception as exc:
@@ -270,11 +299,18 @@ def run(site, report, budget):
     report["peak_memory_mib"] = round(max(r["peak_bytes"] for r in checkpoints)/MIB, 2)
     report["memory_headroom_mib"] = round(512-report["peak_memory_mib"], 2)
     report["status"] = "PASS" if report["peak_memory_mib"] <= 450 else "REVIEW_MEMORY_HEADROOM"
+    if package is not None:
+        for stage, target in (("cold_filter",1000),("concurrent_cold_filters",3000)):
+            actual = median(r["ms"] for r in requests if r["stage"]==stage)
+            report.setdefault("package_latency_targets",{})[stage]={"median_ms":actual,"target_ms":target,"pass":actual<=target}
+        if report["status"]=="PASS" and not all(v["pass"] for v in report["package_latency_targets"].values()):
+            report["status"]="REVIEW_LATENCY"
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--site", type=Path, required=True)
+    ap.add_argument("--package", type=Path, help="Accepted scoped package; full site used on host only for expected values")
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--budget-seconds", type=int, default=180, choices=range(60, 301))
     a = ap.parse_args()
@@ -286,7 +322,7 @@ def main():
                               "Dashboard baseline is before/after load in the same integrated image, not a pre-integration benchmark",
                               "Docker cgroup peak includes filesystem cache and audit exec overhead"]}
     try:
-        run(a.site, report, a.budget_seconds)
+        run(a.site, report, a.budget_seconds, a.package)
     except Exception as exc:
         report["error"] = str(exc)
         if "wall-clock budget exhausted" in str(exc):
