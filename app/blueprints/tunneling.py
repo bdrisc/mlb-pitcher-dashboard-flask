@@ -1,6 +1,6 @@
 """Read-only local adapter for the canonical Pitch Tunneling Lab static candidate.
 
-Production remains disabled until a separately reviewed public release exists.
+Production defaults off; explicit activation accepts only the pinned scoped package.
 No pitch geometry or percentile calculations are duplicated here.
 """
 from functools import lru_cache
@@ -91,7 +91,11 @@ def _load(root, expected):
 def _scoped_package():
     # Ambiguous or mixed full/scoped configuration must fail closed.
     config = current_app.config
-    if (config.get("APP_ENV") != "development" or
+    local = config.get("APP_ENV") == "development"
+    public = (config.get("APP_ENV") == "production" and
+              config.get("TUNNELING_PUBLIC_ENABLED") is True and
+              config.get("BEHIND_PROXY") is True)
+    if (not (local or public) or
             config.get("TUNNELING_REHEARSAL_SCOPE") != "public100" or
             config.get("TUNNELING_SITE_DIR") or config.get("TUNNELING_FILTER_INDEX_DIR")):
         raise ValueError("Invalid scoped package configuration")
@@ -99,8 +103,6 @@ def _scoped_package():
 
 
 def _candidate():
-    if current_app.config.get("APP_ENV") != "development":
-        return None
     if current_app.config.get("TUNNELING_PACKAGE_DIR"):
         try:
             package = _scoped_package()
@@ -108,6 +110,9 @@ def _candidate():
         except (OSError, ValueError, KeyError, TypeError):
             current_app.logger.warning("Scoped tunneling package unavailable or invalid")
             return None
+    # No full-root fallback in production, even when activation is enabled.
+    if current_app.config.get("APP_ENV") != "development":
+        return None
     configured = current_app.config.get("TUNNELING_SITE_DIR")
     expected = current_app.config.get("TUNNELING_MANIFEST_SHA256", "")
     if not configured or not re.fullmatch(r"[0-9a-f]{64}", expected):
