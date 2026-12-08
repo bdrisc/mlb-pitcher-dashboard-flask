@@ -45,7 +45,8 @@
       const doc = frame.contentDocument;
       if (!doc?.body) return;
       const resize = () => {
-        frame.style.height = Math.max(700, doc.body.scrollHeight + 12) + "px";
+        const main = doc.querySelector("main");
+        if (main) frame.style.height = Math.max(700, Math.ceil(main.getBoundingClientRect().height) + 12) + "px";
       };
       observer = new ResizeObserver(resize);
       observer.observe(doc.body);
