@@ -1,0 +1,125 @@
+"use strict";
+
+(() => {
+  const section = document.querySelector("#pitch-tunneling-section");
+  if (!section) return;
+  const status = section.querySelector("#tunneling-status");
+  const summaries = section.querySelector("#tunneling-summaries");
+  const frame = section.querySelector("#tunneling-viewer");
+  const launch = section.querySelector("#tunneling-launch");
+  const metrics = [
+    ["xz_distance", "23.8-ft physical separation", "in", 2],
+    ["angle_150", "150-ms angular separation", "°", 3],
+    ["angle_distance", "23.8-ft angular separation", "°", 3],
+    ["mean_150", "Early-flight mean angle", "°", 3],
+    ["plate_sep", "Plate separation", "in", 2],
+    ["gain", "Late separation gain", "in", 2],
+    ["flight_delta", "Flight time differential", "ms", 1],
+  ];
+  let generation = 0, observer, request, currentKey = "";
+
+  const node = (tag, content, cls) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    el.textContent = content;
+    return el;
+  };
+  const count = n => Number.isInteger(n) ? n.toLocaleString("en-US") : "—";
+  const valid = x => typeof x === "number" && Number.isFinite(x);
+  function clear() {
+    generation++;
+    request?.abort();
+    currentKey = "";
+    observer?.disconnect();
+    summaries.replaceChildren();
+    frame.hidden = true;
+    frame.removeAttribute("src");
+    launch.hidden = true;
+    launch.removeAttribute("href");
+    status.textContent = "";
+  }
+  frame.addEventListener("load", () => {
+    observer?.disconnect();
+    if (frame.hidden) return;
+    try {
+      const doc = frame.contentDocument;
+      if (!doc?.body) return;
+      const resize = () => {
+        frame.style.height = Math.max(700, doc.body.scrollHeight + 12) + "px";
+      };
+      observer = new ResizeObserver(resize);
+      observer.observe(doc.body);
+      resize();
+    } catch (_) { /* Fixed-height iframe remains usable if resizing is blocked. */ }
+  });
+  function seasonCard(year, row) {
+    const card = node("div", "", "tunneling-season");
+    card.append(node("h3", year + " · Full season"));
+    const coverage = valid(row.coverage_150) ? (100 * row.coverage_150).toFixed(1) + "%" : "—";
+    card.append(node("p", count(row.pairs) + " consecutive pairs · " + coverage + " 150-ms coverage", "tunneling-muted"));
+    const grid = node("div", "", "tunneling-metric-grid");
+    for (const [key, label, unit, digits] of metrics) {
+      const m = row.metrics?.[key] || {};
+      const tile = node("div", "", "tunneling-metric");
+      tile.append(node("span", label, "tunneling-muted"));
+      tile.append(node("strong", valid(m.value) ? m.value.toFixed(digits) + " " + unit : "—"));
+      tile.append(node("small", "Valid pairs: " + count(m.n), "tunneling-muted"));
+      if (["xz_distance", "angle_150", "angle_distance", "mean_150"].includes(key)) {
+        const eligible = valid(m.percentile) && m.percentile >= 0 && m.percentile <= 100 &&
+          m.n >= 100 && row.metrics?.angle_150?.n >= 100 && m.peer_n >= 20;
+        if (eligible) {
+          const bar = document.createElement("progress");
+          bar.max = 100;
+          bar.value = m.percentile;
+          bar.setAttribute("aria-label", label + " similarity percentile");
+          tile.append(bar, node("small", m.percentile.toFixed(1) + " similarity percentile · " + count(m.peer_n) + " peers"));
+        } else tile.append(node("small", "Similarity percentile unavailable", "tunneling-muted"));
+      }
+      grid.append(tile);
+    }
+    card.append(grid);
+    return card;
+  }
+  async function render(profile) {
+    const pitcher = String(profile.pitcher?.mlb_id ?? "");
+    const season = String(profile.query?.season ?? "all");
+    const key = pitcher + ":" + season;
+    if (key === currentKey) return;
+    clear();
+    currentKey = key;
+    const token = generation;
+    if (!/^\d+$/.test(pitcher) || !["2025", "2026", "all"].includes(season)) {
+      status.textContent = "Tunneling data are available for 2025–2026.";
+      return;
+    }
+    status.textContent = "Loading full-season trajectory data…";
+    request = new AbortController();
+    try {
+      const url = new URL(section.dataset.tunnelingUrl.replace("/0/tunneling", "/" + pitcher + "/tunneling"), location.href);
+      url.searchParams.set("season", season);
+      const response = await fetch(url, {signal: request.signal});
+      if (!response.ok) throw new Error("Tunneling request failed");
+      const data = await response.json();
+      if (token !== generation) return;
+      if (data.status !== "ok") {
+        status.textContent = data.message || "Tunneling data unavailable.";
+        return;
+      }
+      for (const [year, row] of Object.entries(data.seasons).sort()) summaries.append(seasonCard(year, row));
+      status.textContent = Object.keys(data.seasons).length ? "" : "No consecutive-pitch summary for this selection.";
+      if (data.replay_seasons?.length) {
+        const replay = new URL(data.embed_url, location.href);
+        if (replay.origin !== location.origin) throw new Error("Unexpected visualizer origin");
+        replay.search = new URLSearchParams({pitcher, season, embed:"1"}).toString();
+        frame.hidden = false;
+        frame.src = replay.href;
+        launch.href = replay.href;
+        launch.hidden = false;
+      }
+    } catch (error) {
+      if (token !== generation || error.name === "AbortError") return;
+      status.textContent = "Tunneling data could not be loaded.";
+    }
+  }
+  window.PitchTunneling = {render, clear};
+})();
