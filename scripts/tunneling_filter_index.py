@@ -11,17 +11,19 @@ import json
 import math
 from pathlib import Path
 import tempfile
+import sys
 
 import numpy as np
 import pandas as pd
 
-from tunneling_classification_candidate import FEATURE, METRICS
+from tunneling_classification_candidate import FEATURE
+
+# Import only the pure wire contract; do not initialize the Flask app.
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"app/services"))
+from tunneling_index_schema import SCHEMA as VERSION, METRICS, FILTER_FIELDS
 
 MANIFEST = "30ae7dd66778ecf12e877f0347622d238bf2d4b13dce24ace775e9b56eac73d8"
 SUMMARY = "c5e60b15f050cbf9e816676e07cd13c9344c49314f4dffe16b3019f2faf391a7"
-VERSION = "tunneling-filter-index-1"
-FILTER_FIELDS = ("key","game_date","pitch_type","stand","balls","strikes",
-                 "inning_topbot","home_team","away_team")
 KEYS = ["game","pa","pn"]
 FIELDS = ["season","pitcher","batter",*KEYS,"unusual",*METRICS]
 
@@ -118,7 +120,7 @@ def encode(shard, raw, features, reference):
     payload={"schema":VERSION,"season":shard["season"],"pitcher":shard["pitcher"],
              "source_shard_sha256":shard["gzip_sha256"],"source_rows":shard["rows"],
              "name":rows[0]["player_name"] if rows else "","filter_fields":list(FILTER_FIELDS),
-             "metrics":METRICS,"pitches":pitches,"pairs":metric_rows}
+             "metrics":list(METRICS),"pitches":pitches,"pairs":metric_rows}
     packed=gzip.compress(compact(payload),compresslevel=6,mtime=0)
     require(json.loads(gzip.decompress(packed))==payload,"Index round trip mismatch")
     return packed,len(pitches),len(metric_rows)
