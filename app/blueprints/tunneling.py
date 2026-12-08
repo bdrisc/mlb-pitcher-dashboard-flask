@@ -25,9 +25,12 @@ SHARD = re.compile(r"assets/pitches/(2025|2026)/([0-9]+)\.json\.gz")
 # Phase 8B deliberately strips private filesystem provenance from its static
 # summary. Bind this exact sanitized release back to the independently verified
 # Phase 7 research inputs; do not accept arbitrary summaries with missing provenance.
+# The classification-aligned revision passed independent acceptance: 951 exact
+# label changes, 1,244 pair label changes, identical pitcher summaries, and
+# 1,424,023 natural-key matches with zero differences in seven audited fields.
 VALIDATED_SANITIZED_RELEASE = {
-    "manifest_sha256": "106f8ee0509a08effbc6fe8651e51a9619a5604a5fc617a95629321e5355a464",
-    "summary_sha256": "6fd0e3739f44350aa6511d78cf56881cf6378fd769d92f7534788efba6fe8047",
+    "manifest_sha256": "30ae7dd66778ecf12e877f0347622d238bf2d4b13dce24ace775e9b56eac73d8",
+    "summary_sha256": "c5e60b15f050cbf9e816676e07cd13c9344c49314f4dffe16b3019f2faf391a7",
     "source_report_sha256": "db81b19b3584ebca68a3c30010016e49e3f7b45fd1dbaba7f052fa3c37d4fdf8",
     "source_leaderboards_sha256": "320734dbdd5dec8cb88c2e755fc75c28374e7e6985e3805161ab4f104446bc04",
     "source_audit_sha256": "18b05dff5b8c7e87d839aeda18e15e21421ff1e2ab68f4994144658ca1dc1db7",
