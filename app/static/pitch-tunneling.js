@@ -53,14 +53,15 @@
       resize();
     } catch (_) { /* Fixed-height iframe remains usable if resizing is blocked. */ }
   });
-  function seasonCard(year, row, showYear, medians) {
+  function seasonCard(year, row, showYear, medians, filtered, reference) {
     const card = node("div", "", "tunneling-season");
     const coverage = valid(row.coverage_150) ? (100 * row.coverage_150).toFixed(1) + "%" : "—";
-    const scope = year + " full regular season · " + count(row.pairs) + " consecutive pairs · " + coverage + " 150-ms coverage. Other dashboard sample filters do not apply.";
+    const scope = year + (filtered ? " filtered sample" : " full regular season") + " · " + count(row.pairs) + " consecutive pairs · " + coverage + " 150-ms coverage." + (filtered ? " Filters apply to the second pitch; its actual predecessor is retained. Percentiles withheld for filtered samples." : "");
     card.title = scope;
     card.setAttribute("role", "group");
     card.setAttribute("aria-label", scope);
     if (showYear) card.append(node("h3", year));
+    if (filtered) card.append(node("small", "Filtered sample · vs. season", "tunneling-muted tunneling-filtered"));
     const grid = node("div", "", "tunneling-metric-grid");
     for (const [key, label, unit, digits] of metrics) {
       const m = row.metrics?.[key] || {};
@@ -69,7 +70,11 @@
       tile.append(node("strong", valid(m.value) ? m.value.toFixed(digits) + " " + unit : "—"));
       tile.title = scope + " Valid pairs for this metric: " + count(m.n) + ".";
       tile.tabIndex = 0;
-      if (["xz_distance", "angle_150", "angle_distance", "mean_150"].includes(key)) {
+      if (filtered) {
+        const ref = reference?.metrics?.[key];
+        tile.append(node("small", "Season: " + (valid(ref?.value) ? ref.value.toFixed(digits) + " " + unit : "—"), "tunneling-muted"));
+        tile.title += " Season value is this pitcher's unfiltered mean. No filtered league percentile.";
+      } else if (["xz_distance", "angle_150", "angle_distance", "mean_150"].includes(key)) {
         const eligible = valid(m.percentile) && m.percentile >= 0 && m.percentile <= 100 &&
           m.n >= 100 && row.metrics?.angle_150?.n >= 100 && m.peer_n >= 20;
         if (eligible) {
@@ -99,7 +104,12 @@
   async function render(profile) {
     const pitcher = String(profile.pitcher?.mlb_id ?? "");
     const season = String(profile.query?.season ?? "all");
-    const key = pitcher + ":" + season;
+    const filters = new URLSearchParams();
+    for (const name of ["team", "pitch_type", "batter_side", "count_group", "balls", "strikes", "home_away", "date_from", "date_to"]) {
+      const value = profile.query?.[name];
+      if (value != null && value !== "" && (!Array.isArray(value) || value.length)) filters.set(name, Array.isArray(value) ? value.join(",") : String(value));
+    }
+    const key = pitcher + ":" + season + ":" + filters.toString();
     if (key === currentKey) return;
     clear();
     currentKey = key;
@@ -112,6 +122,7 @@
     request = new AbortController();
     try {
       const url = new URL(section.dataset.tunnelingUrl.replace("/0/tunneling", "/" + pitcher + "/tunneling"), location.href);
+      url.search = filters.toString();
       url.searchParams.set("season", season);
       const response = await fetch(url, {signal: request.signal});
       if (!response.ok) throw new Error("Tunneling request failed");
@@ -121,12 +132,18 @@
         status.textContent = data.message || "Tunneling data unavailable.";
         return;
       }
-      for (const [year, row] of Object.entries(data.seasons).sort()) summaries.append(seasonCard(year, row, season === "all", data.league_medians?.[year]));
-      status.textContent = Object.keys(data.seasons).length ? "" : "No consecutive-pitch summary for this selection.";
+      const filtered = data.scope === "filtered";
+      for (const [year, row] of Object.entries(data.seasons).sort()) summaries.append(seasonCard(year, row, season === "all", data.league_medians?.[year], filtered, data.season_reference?.[year]));
+      status.textContent = Object.values(data.seasons).some(row => row.pairs > 0) ? "" : "No consecutive-pitch pairs for this selection.";
       if (data.replay_seasons?.length) {
         const replay = new URL(data.embed_url, location.href);
         if (replay.origin !== location.origin) throw new Error("Unexpected visualizer origin");
-        replay.search = new URLSearchParams({pitcher, season, embed:"1"}).toString();
+        replay.search = filters.toString();
+        replay.searchParams.set("pitcher", pitcher);
+        replay.searchParams.set("season", season);
+        replay.searchParams.set("embed", "1");
+        if (filtered) replay.searchParams.set("scope", "filtered");
+        frame.title = filtered ? "Filtered pitch replay; actual preceding pitch retained for context" : "Interactive pitch tunneling visualizer";
         frame.hidden = false;
         frame.src = replay.href;
         launch.href = replay.href;
