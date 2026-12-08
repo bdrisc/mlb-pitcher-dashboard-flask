@@ -11,7 +11,9 @@ import re
 from statistics import median
 from pathlib import Path
 
-from flask import Blueprint, abort, current_app, jsonify, request, send_file, url_for
+from flask import Blueprint, Response, abort, current_app, jsonify, request, send_file, url_for
+from app.services.filters import FilterValidationError, parse_pitch_filters
+from app.services.tunneling_scope import FEATURE_SHA256, filtered_season
 
 tunneling_blueprint = Blueprint("tunneling", __name__)
 SCHEMA = "tunneling-export-1"
@@ -93,16 +95,49 @@ def pitcher_tunneling(pitcher_id):
     season = request.args.get("season", "all")
     if season not in ("all", "2025", "2026"):
         return jsonify(status="unavailable", message="Tunneling coverage is 2025–2026."), 200
+    args = request.args.copy()
+    if season == "all":
+        args.pop("season", None)
+    try:
+        filters = parse_pitch_filters(args, forbidden=frozenset({"pitcher"}))
+    except FilterValidationError as exc:
+        return jsonify(status="unavailable", message="Invalid tunneling filters.", details=exc.errors), 400
+    filtered = any(k != "season" for k in filters.to_dict())
     candidate = _candidate()
     if candidate is None:
         return jsonify(status="unavailable", message="Tunneling release is not configured."), 200
-    _, manifest, summary, files = candidate
+    root, manifest, summary, files = candidate
     pid = str(pitcher_id)
     years = ["2025", "2026"] if season == "all" else [season]
     rows = {y: summary["seasons"][y][pid] for y in years if pid in summary["seasons"][y]}
     replay = [y for y in years if (y, pid) in files and files[y, pid]["replay_eligible"] > 0]
     if not rows and not replay:
         return jsonify(status="unavailable", message="No tunneling data for this pitcher and season."), 200
+    if filtered:
+        provenance = summary.get("source_feature_provenance", {})
+        if provenance.get("feature_code_sha256") != FEATURE_SHA256:
+            return jsonify(status="unavailable", message="Filtered engine version does not match this release."), 200
+        result, selected_years, scope = {}, [], {"current": [], "previous": {}}
+        try:
+            for y in years:
+                file = files.get((y, pid))
+                if file is None:
+                    continue
+                row, identities = filtered_season(
+                    root, y, pid, file["gzip_sha256"], file["rows"], filters,
+                    json.dumps(rows.get(y), sort_keys=True))
+                result[y] = row
+                scope["current"].extend(identities["current"])
+                scope["previous"].update(identities["previous"])
+                if identities["current"] and file["replay_eligible"] > 0:
+                    selected_years.append(y)
+        except (ValueError, OSError, KeyError, TypeError, AssertionError, OverflowError):
+            current_app.logger.exception("Filtered tunneling parity or source validation failed")
+            return jsonify(status="unavailable", message="Filtered tunneling could not be validated."), 200
+        return jsonify(status="ok", scope="filtered", seasons=result,
+                       season_reference=rows, replay_seasons=selected_years, replay_scope=scope,
+                       embed_url=url_for("tunneling.asset", relative="index.html"),
+                       policy=summary["policy"], source_audit_sha256=manifest["source_audit_sha256"])
     return jsonify(status="ok", scope="full_season", seasons=rows, replay_seasons=replay,
                    embed_url=url_for("tunneling.asset", relative="index.html"),
                    policy=summary["policy"], source_audit_sha256=manifest["source_audit_sha256"],
@@ -143,6 +178,59 @@ header{margin-bottom:4px}
 </style>"""
 
 
+# The dashboard adapter restricts the static transport by verified current-pitch
+# keys, never by dropping rows before the canonical sequence calculation.
+# The standalone source and the on-disk candidate stay unchanged.
+SCOPE_JS = """
+ const dashboardParams = new URLSearchParams(location.search);
+ let dashboardScopePromise;
+ function dashboardScope(){
+  if(dashboardParams.get('scope')!=='filtered')return Promise.resolve(null);
+  if(!dashboardScopePromise){
+   const p=dashboardParams.get('pitcher');
+   if(!/^\\d+$/.test(p||''))return Promise.reject(Error('Invalid pitcher scope'));
+   const q=new URLSearchParams(dashboardParams);
+   for(const k of ['pitcher','embed','scope'])q.delete(k);
+   const u=new URL('../api/v1/pitchers/'+p+'/tunneling',root);u.search=q.toString();
+   dashboardScopePromise=fetch(u).then(async r=>{
+    if(!r.ok)throw Error('Dashboard scope request failed');
+    const d=await r.json();
+    if(d.status!=='ok'||d.scope!=='filtered'||!d.replay_scope)throw Error('Unvalidated dashboard scope');
+    return {current:new Set(d.replay_scope.current),previous:d.replay_scope.previous};
+   }).catch(e=>{dashboardScopePromise=null;throw e});
+  }
+  return dashboardScopePromise;
+ }
+ const scopeKey=r=>[r.game_pk,r.at_bat_number,r.pitch_number].map(Number).join(':');
+ async function scopeRows(rows,path,q){
+  const scope=await dashboardScope();
+  if(!scope)return rows;
+  if(path!=='pitches')return rows.filter(r=>scope.current.has(scopeKey(r)));
+  const keep=new Set();
+  for(const r of rows){
+   const k=scopeKey(r);
+   if(scope.current.has(k)&&String(r.game_pk)===String(q.game)&&String(r.at_bat_number)===String(q.pa)&&String(ident(r.batter))===String(q.batter)&&matches(r,q)){
+    keep.add(k);
+    if(scope.previous[k])keep.add(scope.previous[k]);
+   }
+  }
+  return rows.filter(r=>keep.has(scopeKey(r)));
+ }
+"""
+SCOPE_MARKER = "let lookup=await names()"
+ROW_MARKER = ".flat().sort(keycmp);"
+def scoped_transport(source):
+    # Pin the expected adapter structure; never silently serve an unscoped
+    # visualizer if a later canonical release changes these hooks.
+    if source.count(SCOPE_MARKER) != 1 or source.count(ROW_MARKER) != 1:
+        raise ValueError("Unsupported static transport structure")
+    anchor = " async function api(path,q={})"
+    if source.count(anchor) != 1:
+        raise ValueError("Unsupported static transport API")
+    return source.replace(anchor, SCOPE_JS + anchor, 1).replace(
+        ROW_MARKER, ROW_MARKER + "rows=await scopeRows(rows,path,q);", 1)
+
+
 @tunneling_blueprint.get("/pitch-tunneling/<path:relative>")
 def asset(relative):
     candidate = _candidate()
@@ -157,11 +245,15 @@ def asset(relative):
     if not path.is_relative_to(root) or not path.is_file():
         abort(404)
     if relative == "index.html":
-        from flask import Response
         html = path.read_text(encoding="utf-8")
         response = Response(html.replace("</head>", THEME + "</head>", 1), mimetype="text/html")
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
+    elif relative == "static_api.js":
+        try:
+            response = Response(scoped_transport(path.read_text(encoding="utf-8")), mimetype="application/javascript")
+        except ValueError:
+            abort(503)
     else:
         response = send_file(path, mimetype="application/gzip" if match else None)
     response.headers["Cache-Control"] = "no-store"
