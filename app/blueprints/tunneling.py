@@ -341,7 +341,18 @@ def asset(relative):
             raw = _scoped_package().asset(relative)
         except (ValueError, OSError, KeyError, TypeError):
             abort(503)
-    if scoped and relative not in ("index.html", "static_api.js"):
+    if scoped and relative == "assets/manifest.json":
+        # The pinned 8F.5 package predates the nested browser startup status.
+        # Only project PASS after the package and raw manifest have been verified.
+        view = json.loads(raw)
+        index_status = view.get("index_status", {})
+        if (view.get("status") != "PASS" or
+                index_status.get("mode") != SCOPE or
+                index_status.get("seasons") != [{"season": 2026, "rows": 259110}] or
+                index_status.get("status", "PASS") != "PASS"):
+            abort(503)
+        response = jsonify({**view, "index_status": {**index_status, "status": "PASS"}})
+    elif scoped and relative not in ("index.html", "static_api.js"):
         response = Response(raw, mimetype="application/gzip" if match else "application/json")
     elif relative == "assets/manifest.json" and current_app.config.get("TUNNELING_REHEARSAL_SCOPE") == "public100":
         counts, _ = public_cohort()
