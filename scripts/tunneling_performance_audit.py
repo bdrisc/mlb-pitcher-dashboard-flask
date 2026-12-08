@@ -48,7 +48,9 @@ def resources():
     code = (
         "import json,pathlib; p=pathlib.Path('/sys/fs/cgroup'); "
         "keys=['memory.current','memory.peak','memory.max','memory.swap.max','memory.events','memory.stat','cpu.max','cpu.stat']; "
-        "print(json.dumps({k:(p/k).read_text().strip() for k in keys}))"
+        "out={k:(p/k).read_text().strip() for k in keys}; "
+        "out[\'workers\']=pathlib.Path(\'/proc/1/task/1/children\').read_text().split(); "
+        "print(json.dumps(out))"
     )
     raw = json.loads(docker("exec", CONTAINER, "python", "-c", code))
     pairs = lambda s: {k: int(v) for k, v in (line.split() for line in s.splitlines())}
@@ -56,13 +58,16 @@ def resources():
     return {"current_bytes": int(raw["memory.current"]), "peak_bytes": int(raw["memory.peak"]),
             "limit_bytes": int(raw["memory.max"]), "swap_limit_bytes": int(raw["memory.swap.max"]),
             "events": pairs(raw["memory.events"]), "anonymous_bytes": stat["anon"],
-            "file_bytes": stat["file"], "cpu_max": raw["cpu.max"], "cpu_stat": pairs(raw["cpu.stat"])}
+            "file_bytes": stat["file"], "cpu_max": raw["cpu.max"], "cpu_stat": pairs(raw["cpu.stat"]),
+            "worker_pids": sorted(raw["workers"])}
 
 
 def assert_resources(r, initial):
     require(r["limit_bytes"] == LIMIT and r["swap_limit_bytes"] == 0, "Memory/swap limit mismatch")
     quota, period = map(int, r["cpu_max"].split())
     require(math.isclose(quota / period, 0.1), "CPU quota mismatch")
+    require(len(initial["worker_pids"]) == 1 and r["worker_pids"] == initial["worker_pids"],
+            "Gunicorn worker changed or unexpected worker count")
     for key in ("oom", "oom_kill", "oom_group_kill"):
         require(r["events"].get(key, 0) == initial["events"].get(key, 0), "OOM event: " + key)
 
@@ -192,7 +197,8 @@ def run(site, report, budget):
     batch("concurrent_cold_filters", [("concurrent_cold_filters", path(p, "batter_side=L"), "filter", p)
                                      for p in pitchers[2:6]], workers=4)
     # Bounded pressure: 14 distinct large shards, beyond the 12-shard cache.
-    # Eight more distinct keys exercise cache growth; stop on any resource failure.
+    # This exceeds the 12-shard cache, but does not exhaust the 24-result cache.
+    # Stop on any resource failure rather than extend the workload.
     for offset in (6, 10):
         batch("cache_growth_" + str(offset),
               [("cache_growth", path(p, "count_group=two_strikes"), "filter", p)
@@ -229,12 +235,15 @@ def main():
               "public_release_approved": False, "requests": [], "checkpoints": [],
               "limitations": ["Existing local full-league database, not hosted Neon latency",
                               "Cold application caches, not a Render idle spin-up",
-                              "Bounded load, not maximum sustained capacity",
+                              "Bounded load, not maximum sustained capacity or full 24-result cache saturation",
+                              "Dashboard baseline is before/after load in the same integrated image, not a pre-integration benchmark",
                               "Docker cgroup peak includes filesystem cache and audit exec overhead"]}
     try:
         run(a.site, report, a.budget_seconds)
     except Exception as exc:
         report["error"] = str(exc)
+        if "wall-clock budget exhausted" in str(exc):
+            report["status"] = "INCOMPLETE_BUDGET"
         try:
             report["container_end"] = inspect()
             report["failure_resources"] = resources()
