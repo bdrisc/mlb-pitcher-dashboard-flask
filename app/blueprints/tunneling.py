@@ -206,15 +206,15 @@ SCOPE_JS = """
   const scope=await dashboardScope();
   if(!scope)return rows;
   if(path!=='pitches')return rows.filter(r=>scope.current.has(scopeKey(r)));
-  const keep=new Set();
+  const keep=new Set(), current=new Set();
   for(const r of rows){
    const k=scopeKey(r);
    if(scope.current.has(k)&&String(r.game_pk)===String(q.game)&&String(r.at_bat_number)===String(q.pa)&&String(ident(r.batter))===String(q.batter)&&matches(r,q)){
-    keep.add(k);
+    keep.add(k);current.add(k);
     if(scope.previous[k])keep.add(scope.previous[k]);
    }
   }
-  return rows.filter(r=>keep.has(scopeKey(r)));
+  return rows.filter(r=>keep.has(scopeKey(r))).map(r=>({...r,dashboard_context:!current.has(scopeKey(r))}));
  }
 """
 SCOPE_MARKER = "let lookup=await names()"
@@ -246,6 +246,11 @@ def asset(relative):
         abort(404)
     if relative == "index.html":
         html = path.read_text(encoding="utf-8")
+        if request.args.get("scope") == "filtered":
+            marker = "l.append(c,dot,tx);return l"
+            if html.count(marker) != 1:
+                abort(503)
+            html = html.replace(marker, "if(p.raw?.dashboard_context&&!$('blind').checked)tx.textContent+=' · prior pitch';" + marker, 1)
         response = Response(html.replace("</head>", THEME + "</head>", 1), mimetype="text/html")
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
