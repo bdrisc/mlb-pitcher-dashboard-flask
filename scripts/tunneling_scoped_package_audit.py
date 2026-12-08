@@ -128,6 +128,11 @@ def run(site,index,package,report):
     ref=make_app(TUNNELING_SITE_DIR=str(site),TUNNELING_FILTER_INDEX_DIR=str(index),TUNNELING_MANIFEST_SHA256=SOURCE_SHA)
     client,reference=app.test_client(),ref.test_client()
     view=json.loads(asset(client,"assets/manifest.json")[0])
+    require(view["status"]=="PASS" and view["index_status"]["status"]=="PASS" and
+            view["index_status"]["mode"]=="public100-rehearsal" and
+            view["index_status"]["seasons"]==[{"season":2026,"rows":259110}],
+            "Browser startup index status contract failed")
+    report["browser_startup_manifest_contract"]=True
     require({(str(r["season"]),str(r["pitcher"])) for r in view["files"]}==keys and len(view["files"])==100 and "leaderboards" not in view,"API manifest leaks scope")
     require(json.loads(asset(client,"assets/batter_names.json")[0])=={p:names[p] for p in selected_names},"Batter API drift")
     html,headers=asset(client,"index.html")
