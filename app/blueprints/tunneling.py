@@ -21,6 +21,35 @@ METRICS = ("xz_distance", "angle_150", "angle_distance", "mean_150",
            "plate_sep", "gain", "flight_delta", "peak_150", "rate_150")
 SHARD = re.compile(r"assets/pitches/(2025|2026)/([0-9]+)\.json\.gz")
 
+# Phase 8B deliberately strips private filesystem provenance from its static
+# summary. Bind this exact sanitized release back to the independently verified
+# Phase 7 research inputs; do not accept arbitrary summaries with missing provenance.
+VALIDATED_SANITIZED_RELEASE = {
+    "manifest_sha256": "106f8ee0509a08effbc6fe8651e51a9619a5604a5fc617a95629321e5355a464",
+    "summary_sha256": "6fd0e3739f44350aa6511d78cf56881cf6378fd769d92f7534788efba6fe8047",
+    "source_report_sha256": "db81b19b3584ebca68a3c30010016e49e3f7b45fd1dbaba7f052fa3c37d4fdf8",
+    "source_leaderboards_sha256": "320734dbdd5dec8cb88c2e755fc75c28374e7e6985e3805161ab4f104446bc04",
+    "source_audit_sha256": "18b05dff5b8c7e87d839aeda18e15e21421ff1e2ab68f4994144658ca1dc1db7",
+    "feature_code_sha256": FEATURE_SHA256,
+}
+
+
+def _verified_filtered_engine(manifest, summary, manifest_digest):
+    provenance = summary.get("source_feature_provenance")
+    if provenance is not None:
+        return (provenance.get("feature_code_sha256") == FEATURE_SHA256
+                and provenance.get("source_audit_sha256") == manifest.get("source_audit_sha256"))
+    expected = VALIDATED_SANITIZED_RELEASE
+    return (
+        manifest_digest == expected["manifest_sha256"]
+        and manifest.get("leaderboards", {}).get("summary_sha256") == expected["summary_sha256"]
+        and summary.get("source_report_sha256") == expected["source_report_sha256"]
+        and summary.get("source_leaderboards_sha256") == expected["source_leaderboards_sha256"]
+        and manifest.get("source_audit_sha256") == expected["source_audit_sha256"]
+        and expected["feature_code_sha256"] == FEATURE_SHA256
+    )
+
+
 
 def _read(root, relative):
     path = (root / relative).resolve()
@@ -114,8 +143,7 @@ def pitcher_tunneling(pitcher_id):
     if not rows and not replay:
         return jsonify(status="unavailable", message="No tunneling data for this pitcher and season."), 200
     if filtered:
-        provenance = summary.get("source_feature_provenance", {})
-        if provenance.get("feature_code_sha256") != FEATURE_SHA256:
+        if not _verified_filtered_engine(manifest, summary, current_app.config.get("TUNNELING_MANIFEST_SHA256")):
             return jsonify(status="unavailable", message="Filtered engine version does not match this release."), 200
         result, selected_years, scope = {}, [], {"current": [], "previous": {}}
         try:
