@@ -92,6 +92,39 @@ def stable(value):
     return value
 
 
+def response_differences(before, after, limit=60):
+    """Exact comparison after existing timestamp normalization; never waive numeric drift."""
+    examples = []
+    counts = {"total": 0, "numeric": 0, "other": 0}
+    def add(path, a, b, numeric=False):
+        counts["total"] += 1
+        counts["numeric" if numeric else "other"] += 1
+        if len(examples) < limit:
+            entry = {"path": path, "before": a, "after": b}
+            if numeric:
+                entry["absolute_difference"] = abs(a-b)
+            examples.append(entry)
+    def visit(path, a, b):
+        if type(a) is not type(b):
+            add(path, str(type(a)), str(type(b)))
+        elif isinstance(a, dict):
+            for k in sorted(a.keys() | b.keys()):
+                if k not in a or k not in b:
+                    add(path+"/"+k, "present" if k in a else "missing",
+                        "present" if k in b else "missing")
+                else:
+                    visit(path+"/"+k, a[k], b[k])
+        elif isinstance(a, list):
+            if len(a) != len(b):
+                add(path+"/length", len(a), len(b), True)
+            for i,(x,y) in enumerate(zip(a,b)):
+                visit(path+"/"+str(i),x,y)
+        elif a != b:
+            add(path,a,b, isinstance(a,(int,float)) and not isinstance(a,bool))
+    visit("",stable(before),stable(after))
+    return {**counts,"examples":examples}
+
+
 def run(site, report, budget):
     start = time.monotonic()
     requests, checkpoints = report["requests"], report["checkpoints"]
@@ -144,10 +177,10 @@ def run(site, report, budget):
     def request(job):
         label, route, kind, pid = job
         remaining = budget - (time.monotonic() - start)
-        require(remaining > 0, "Audit wall-clock budget exhausted")
         t = time.perf_counter()
         record = {"stage": label, "path": route, "kind": kind}
         try:
+            require(remaining > 0, "Audit wall-clock budget exhausted")
             with urlopen(BASE + route, timeout=min(35, remaining)) as resp:
                 raw = resp.read(20_000_001)
                 require(resp.status == 200 and len(raw) <= 20_000_000, "HTTP/size failure")
@@ -220,6 +253,10 @@ def run(site, report, budget):
     batch("shard_transfer", [("shard_transfer", f"/pitch-tunneling/assets/pitches/2026/{p}.json.gz", "shard", p)
                              for p in pitchers[:4]], workers=4)
     after = batch("dashboard_after", [("dashboard_after", *x[1:]) for x in dashboard])
+    report["existing_dashboard_differences"] = {
+        kind: response_differences(a, b)
+        for kind, a, b in zip(("profile", "charts"), before, after)
+    }
     require(stable(before) == stable(after), "Existing dashboard response changed")
     report["existing_dashboard_exact_stable_match"] = True
     # Health and fresh container identity are checked after the last workload.
