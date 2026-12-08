@@ -10,3 +10,8 @@ __pycache__
 data/raw
 outputs
 tests
+# Scoped release archive and credential must never enter the source/build context.
+tunneling_release_token
+**/tunneling_release_token
+mlb-tunneling-public100-*.zip
+**/mlb-tunneling-public100-*.zip
