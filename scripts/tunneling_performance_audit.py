@@ -15,7 +15,7 @@ import subprocess
 import time
 from urllib.request import urlopen
 
-BASE = "http://127.0.0.1:8081"
+BASE = "http://127.0.0.1:18081"
 MIB = 1024 * 1024
 LIMIT = 512 * MIB
 CONTAINER = "tunneling-performance-review"
@@ -103,9 +103,15 @@ def run(site, report, budget):
     db_check = (
         "import os,psycopg; "
         "c=psycopg.connect(os.environ['DATABASE_URL'].replace('postgresql+psycopg://','postgresql://',1)); "
-        "print(c.execute('SHOW transaction_read_only').fetchone()[0]); c.close()"
+        "import json; "
+        "print(json.dumps({'database':c.execute('SELECT current_database()').fetchone()[0],"
+        "'read_only':c.execute('SHOW transaction_read_only').fetchone()[0],"
+        "'cohort':c.execute('SELECT g.season,g.game_type,p.pitcher_id,COUNT(*) FROM pitches p JOIN games g USING(game_pk) GROUP BY 1,2,3 ORDER BY 1,2,3').fetchall()})); c.close()"
     )
-    require(docker("exec", CONTAINER, "python", "-c", db_check) == "on", "Database is not read-only")
+    database = json.loads(docker("exec", CONTAINER, "python", "-c", db_check, timeout=45))
+    report["database_identity"] = {k:v for k,v in database.items() if k!="cohort"}
+    require(database["read_only"] == "on", "Database is not read-only")
+    require(database["database"] == "mlb_tunneling_perf_100", "Incorrect performance database target")
     report["database_read_only"] = True
     initial = resources()
     require(initial["events"].get("oom", 0) == 0 and initial["events"].get("oom_kill", 0) == 0,
@@ -120,6 +126,10 @@ def run(site, report, budget):
                       key=lambda r: (-r["rows"], r["pitcher"]))
     require(len(eligible) == 100 and sum(r["rows"] for r in eligible) == 259110, "Wrong cohort")
     lookup = {r["pitcher"]: r for r in eligible}
+    expected_db = sorted([[2026,"R",p,r["rows"]] for p,r in lookup.items()])
+    require(sorted(database["cohort"]) == expected_db, "Performance database cohort mismatch")
+    report["database_pitcher_seasons"] = len(database["cohort"])
+    report["database_pitch_rows"] = sum(r[3] for r in database["cohort"])
     rows = summary["seasons"]["2026"]
     ref = {}
     for k in ("plate_sep", "gain", "flight_delta"):
@@ -233,8 +243,8 @@ def main():
     a = ap.parse_args()
     report = {"status": "FAIL", "scope": "local public100 performance rehearsal",
               "public_release_approved": False, "requests": [], "checkpoints": [],
-              "limitations": ["Existing local full-league database, not hosted Neon latency",
-                              "Cold application caches, not a Render idle spin-up",
+              "limitations": ["Isolated restored 2026 public100 database, not hosted Neon latency",
+                              "Cold application caches, not a Render idle spin-up; database cohort preflight warms database pages",
                               "Bounded load, not maximum sustained capacity or full 24-result cache saturation",
                               "Dashboard baseline is before/after load in the same integrated image, not a pre-integration benchmark",
                               "Docker cgroup peak includes filesystem cache and audit exec overhead"]}
