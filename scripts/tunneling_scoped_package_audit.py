@@ -53,6 +53,24 @@ def asset(client,relative,status=200):
         return r.data,dict(r.headers)
 
 
+def compare_asset(report,label,actual,expected):
+    """Require exact HTTP bytes and retain useful diagnostics on mismatch."""
+    if actual==expected:
+        report.setdefault("visual_assets_exact",[]).append(label)
+        return
+    first=next((i for i,(a,b) in enumerate(zip(actual,expected)) if a!=b),
+               min(len(actual),len(expected)))
+    report["visual_asset_difference"]={
+        "asset":label,"first_differing_byte":first,
+        "scoped_bytes":len(actual),"reference_bytes":len(expected),
+        "scoped_sha256":digest(actual),"reference_sha256":digest(expected),
+        "scoped_crlf":actual.count(b"\r\n"),"reference_crlf":expected.count(b"\r\n"),
+        "scoped_excerpt":repr(actual[max(0,first-40):first+80]),
+        "reference_excerpt":repr(expected[max(0,first-40):first+80]),
+    }
+    raise ValueError("Visual HTTP asset drift: "+label)
+
+
 def run(site,index,package,report):
     start=time.monotonic()
     record=read_json(package/"quarantine_manifest.json",PACKAGE_SHA)
@@ -114,9 +132,9 @@ def run(site,index,package,report):
     require(json.loads(asset(client,"assets/batter_names.json")[0])=={p:names[p] for p in selected_names},"Batter API drift")
     html,headers=asset(client,"index.html")
     require(headers["X-Frame-Options"]=="SAMEORIGIN" and headers["Content-Security-Policy"]=="frame-ancestors 'self'","Frame policy drift")
-    require(html==asset(reference,"index.html")[0],"Embedded HTML drift")
-    require(asset(client,"index.html?scope=filtered")[0]==asset(reference,"index.html?scope=filtered")[0],"Filtered HTML drift")
-    require(asset(client,"static_api.js")[0]==asset(reference,"static_api.js")[0],"Transport JS drift")
+    compare_asset(report,"index.html",html,asset(reference,"index.html")[0])
+    for route in ("index.html?scope=filtered","static_api.js"):
+        compare_asset(report,route,asset(client,route)[0],asset(reference,route)[0])
     n=0
     for y,p in sorted(keys):
         for query in ("season=all","season=2026","season=2026&batter_side=L"):
