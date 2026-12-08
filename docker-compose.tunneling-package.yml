@@ -1,0 +1,17 @@
+# Local-only physically scoped package rehearsal. No full candidate mounts.
+services:
+  web:
+    ports: !override
+      - "127.0.0.1:8080:8080"
+    environment:
+      TUNNELING_REHEARSAL_SCOPE: public100
+      TUNNELING_SITE_DIR: ""
+      TUNNELING_FILTER_INDEX_DIR: ""
+      TUNNELING_MANIFEST_SHA256: ""
+      TUNNELING_PACKAGE_DIR: /tunneling-package
+      TUNNELING_PACKAGE_SHA256: "${TUNNELING_PACKAGE_SHA256:?Set the accepted package SHA-256}"
+    volumes:
+      - type: bind
+        source: "${TUNNELING_PACKAGE_DIR:?Set the accepted package directory}"
+        target: /tunneling-package
+        read_only: true
