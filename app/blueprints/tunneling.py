@@ -14,6 +14,7 @@ from pathlib import Path
 from flask import Blueprint, Response, abort, current_app, jsonify, request, send_file, url_for
 from app.services.filters import FilterValidationError, parse_pitch_filters
 from app.services.tunneling_scope import FEATURE_SHA256, filtered_season
+from app.services.tunneling_filter_index import indexed_season
 from app.services.tunneling_release_scope import public_cohort, restrict_candidate
 
 tunneling_blueprint = Blueprint("tunneling", __name__)
@@ -161,9 +162,18 @@ def pitcher_tunneling(pitcher_id):
                 file = files.get((y, pid))
                 if file is None:
                     continue
-                row, identities = filtered_season(
-                    root, y, pid, file["gzip_sha256"], file["rows"], filters,
-                    json.dumps(rows.get(y), sort_keys=True))
+                index_root = current_app.config.get("TUNNELING_FILTER_INDEX_DIR")
+                if index_root:
+                    # Never silently fall back to expensive geometry if an index
+                    # is configured but invalid. Fail closed.
+                    row, identities = indexed_season(
+                        index_root, current_app.config["TUNNELING_MANIFEST_SHA256"],
+                        manifest["leaderboards"]["summary_sha256"], y, pid, file,
+                        filters, rows.get(y))
+                else:
+                    row, identities = filtered_season(
+                        root, y, pid, file["gzip_sha256"], file["rows"], filters,
+                        json.dumps(rows.get(y), sort_keys=True))
                 result[y] = row
                 scope["current"].extend(identities["current"])
                 scope["previous"].update(identities["previous"])
