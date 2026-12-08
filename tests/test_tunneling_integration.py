@@ -245,3 +245,31 @@ def test_verified_scoped_text_matches_full_runtime_newline_handling(candidate, m
         assert response.data == original[route]
     assert (root / "index.html").read_bytes() == html
     assert (root / "static_api.js").read_bytes() == js
+
+
+@pytest.mark.parametrize("nested_status,expected_http", [(None,200),("PASS",200),("FAIL",503)])
+def test_scoped_manifest_preserves_browser_startup_status(candidate,monkeypatch,nested_status,expected_http):
+    from types import SimpleNamespace
+    from app.blueprints import tunneling
+
+    app,root=candidate
+    manifest={"schema":"tunneling-export-1","status":"PASS",
+              "coverage":tunneling.SCOPE,"files":[],
+              "index_status":{"mode":tunneling.SCOPE,"seasons":[{"season":2026,"rows":259110}]}}
+    if nested_status is not None:
+        manifest["index_status"]["status"]=nested_status
+    raw=json.dumps(manifest).encode()
+    path=root/"assets/manifest.json"
+    path.write_bytes(raw)
+    monkeypatch.setattr(tunneling,"_scoped_package",lambda: SimpleNamespace(asset=lambda rel: (root/rel).read_bytes()))
+    monkeypatch.setattr(tunneling,"_candidate",lambda: (root,manifest,{"scope":tunneling.SCOPE},{}))
+    response=app.test_client().get("/pitch-tunneling/assets/manifest.json")
+    assert response.status_code==expected_http
+    if expected_http==200:
+        # StaticPitchAPI.api('status') returns this object; startExplorer
+        # requires status PASS before enumerating pitchers or loading replay.
+        view=response.get_json()
+        assert view["index_status"]=={"status":"PASS","mode":tunneling.SCOPE,
+                                      "seasons":[{"season":2026,"rows":259110}]}
+        assert view["files"]==manifest["files"]
+    assert path.read_bytes()==raw
