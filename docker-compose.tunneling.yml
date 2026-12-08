@@ -1,0 +1,11 @@
+# Optional local-only overlay. Do not use in production.
+services:
+  web:
+    environment:
+      TUNNELING_SITE_DIR: /tunneling-candidate
+      TUNNELING_MANIFEST_SHA256: "${TUNNELING_MANIFEST_SHA256:?Set the validated candidate manifest SHA-256}"
+    volumes:
+      - type: bind
+        source: "${TUNNELING_SITE_DIR:?Set the existing Phase 8B site_candidate directory}"
+        target: /tunneling-candidate
+        read_only: true
