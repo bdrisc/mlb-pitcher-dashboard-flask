@@ -367,34 +367,14 @@
         </div>
       </section>
 
-      <section class="dashboard-section" aria-labelledby="separation-heading">
-        <div class="section-heading">
-          <div>
-            <h2 id="separation-heading">Pitch Separation</h2>
-          </div>
-          <label class="field separation-selector" for="separation-reference">
-            <span>Compare With</span>
-            <select id="separation-reference" aria-controls="separation-body"></select>
-          </label>
-        </div>
-        <p id="separation-empty" class="separation-note" hidden>Choose All Pitch Types or broaden the filters to compare at least two pitch types.</p>
-        <div id="separation-table" class="table-shell">
-          <table class="arsenal-table responsive-table separation-table" role="table" aria-labelledby="separation-heading">
-            <thead role="rowgroup">
-              <tr role="row">
-                <th scope="col" role="columnheader">Pitch A</th>
-                <th scope="col" role="columnheader">Pitch B</th>
-                <th scope="col" role="columnheader" title="Absolute difference between pitch-type mean velocities">Velocity Gap (mph)</th>
-                <th scope="col" role="columnheader" title="Pitch B minus Pitch A horizontal movement, in catcher-perspective coordinates">ΔHB (in)</th>
-                <th scope="col" role="columnheader" title="Pitch B minus Pitch A induced vertical movement">ΔIVB (in)</th>
-                <th scope="col" role="columnheader" title="Distance between mean HB/IVB vectors: sqrt(ΔHB² + ΔIVB²). Both movement means use jointly tracked pitches.">Movement Gap (in)</th>
-                <th scope="col" role="columnheader" title="Mean 3D release-point distance for consecutive A/B pitches, pooling both sequence directions. Hover values for sample counts.">Release Gap (in)</th>
-                <th scope="col" role="columnheader" title="Mean Plate Gap minus Tunnel Gap for consecutive A/B pitches. Tunnel point: 23.8 ft before the front of the plate. Positive: paths spread apart; negative: they converge. This is path separation, not pure pitch break.">Late Separation (in)</th>
-              </tr>
-            </thead>
-            <tbody role="rowgroup" id="separation-body"></tbody>
-          </table>
-        </div>
+      <section class="dashboard-section" id="pitch-tunneling-section" aria-labelledby="tunneling-heading"
+        data-tunneling-url="{{ url_for('tunneling.pitcher_tunneling', pitcher_id=0) }}">
+        <div class="section-heading"><div><h2 id="tunneling-heading">Pitch Tunneling</h2></div></div>
+        <p class="tunneling-muted">Full regular-season trajectory similarity. Dashboard sample filters other than pitcher and season do not apply. Higher similarity percentiles mean smaller separation, not greater effectiveness.</p>
+        <p id="tunneling-status" role="status" aria-live="polite"></p>
+        <div id="tunneling-summaries"></div>
+        <a id="tunneling-launch" target="_blank" rel="noopener" hidden>Open visualizer in a new tab</a>
+        <iframe id="tunneling-viewer" title="Interactive pitch tunneling visualizer" loading="lazy" allow="fullscreen" allowfullscreen hidden></iframe>
       </section>
 
       <section class="dashboard-section" aria-labelledby="transition-heading">
@@ -684,5 +664,6 @@
   <script src="{{ url_for('static', filename='savant-card-charts.js') }}" defer></script>
   <script src="{{ url_for('static', filename='pitch-video.js') }}" defer></script>
   <script src="{{ url_for('static', filename='dashboard-sections.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='pitch-tunneling.js') }}" defer></script>
   <script src="{{ url_for('static', filename='savant-card.js') }}" defer></script>
 {% endblock %}
