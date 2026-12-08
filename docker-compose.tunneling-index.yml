@@ -1,0 +1,10 @@
+# Local rehearsal only. No production publication or index asset route.
+services:
+  web:
+    environment:
+      TUNNELING_FILTER_INDEX_DIR: /tunneling-filter-index
+    volumes:
+      - type: bind
+        source: "${TUNNELING_FILTER_INDEX_DIR:?Set the accepted compact filter index directory}"
+        target: /tunneling-filter-index
+        read_only: true
