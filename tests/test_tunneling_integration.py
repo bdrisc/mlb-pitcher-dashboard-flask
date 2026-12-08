@@ -91,6 +91,7 @@ def test_only_expected_assets_and_same_origin_frame(candidate):
     assert frame.headers["X-Frame-Options"] == "SAMEORIGIN"
     assert frame.headers["Content-Security-Policy"] == "frame-ancestors 'self'"
     assert b"#0b6877" in frame.data
+    assert b"#perceptualPanel,#researchLink{display:none!important}" in frame.data
     shard = client.get("/pitch-tunneling/assets/pitches/2025/123.json.gz")
     assert shard.status_code == 200 and shard.data == b"fixture"
     assert shard.mimetype == "application/gzip"
