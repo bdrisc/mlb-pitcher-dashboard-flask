@@ -316,6 +316,11 @@ def compact_camera(html):
     return html
 
 
+def _asset_text(raw):
+    """Match Path.read_text universal newlines AFTER checking original bytes."""
+    return raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+
+
 @tunneling_blueprint.get("/pitch-tunneling/<path:relative>")
 def asset(relative):
     candidate = _candidate()
@@ -343,7 +348,7 @@ def asset(relative):
         view, _ = restrict_candidate(manifest, files, counts)
         response = jsonify(view)
     elif relative == "index.html":
-        html = compact_camera(raw.decode("utf-8") if scoped else path.read_text(encoding="utf-8"))
+        html = compact_camera(_asset_text(raw) if scoped else path.read_text(encoding="utf-8"))
         if request.args.get("scope") == "filtered":
             marker = "l.append(c,dot,tx);return l"
             if html.count(marker) != 1:
@@ -354,7 +359,7 @@ def asset(relative):
         response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
     elif relative == "static_api.js":
         try:
-            response = Response(scoped_transport(raw.decode("utf-8") if scoped else path.read_text(encoding="utf-8")), mimetype="application/javascript")
+            response = Response(scoped_transport(_asset_text(raw) if scoped else path.read_text(encoding="utf-8")), mimetype="application/javascript")
         except ValueError:
             abort(503)
     else:
