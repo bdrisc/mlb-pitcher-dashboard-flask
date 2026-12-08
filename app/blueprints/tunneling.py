@@ -187,6 +187,7 @@ td,th{border-color:#dce1e6}th{background:#f7f8fa}
 #status,#playStatus{color:#66727e}
 /* Dashboard-only: retain DOM hooks for the shared visualizer engine. */
 #perceptualPanel,#researchLink,header h1 small{display:none!important}
+.metricDetails{display:none!important}
 header{margin-bottom:4px}
 .workspace,.sidebar{gap:5px}
 .workspaceLayout{gap:8px}
