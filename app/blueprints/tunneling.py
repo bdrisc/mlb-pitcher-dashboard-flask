@@ -14,6 +14,7 @@ from pathlib import Path
 from flask import Blueprint, Response, abort, current_app, jsonify, request, send_file, url_for
 from app.services.filters import FilterValidationError, parse_pitch_filters
 from app.services.tunneling_scope import FEATURE_SHA256, filtered_season
+from app.services.tunneling_release_scope import public_cohort, restrict_candidate
 
 tunneling_blueprint = Blueprint("tunneling", __name__)
 SCHEMA = "tunneling-export-1"
@@ -92,6 +93,12 @@ def _candidate():
     try:
         root = Path(configured).resolve(strict=True)
         manifest, summary, files = _load(root, expected)
+        scope = current_app.config.get("TUNNELING_REHEARSAL_SCOPE", "all")
+        if scope == "public100":
+            counts, _ = public_cohort()
+            _, files = restrict_candidate(manifest, files, counts)
+        elif scope != "all":
+            raise ValueError("Unknown rehearsal scope")
         return root, manifest, summary, files
     except (OSError, ValueError, KeyError, TypeError):
         current_app.logger.warning("Pitch tunneling candidate unavailable or invalid")
@@ -138,7 +145,7 @@ def pitcher_tunneling(pitcher_id):
     root, manifest, summary, files = candidate
     pid = str(pitcher_id)
     years = ["2025", "2026"] if season == "all" else [season]
-    rows = {y: summary["seasons"][y][pid] for y in years if pid in summary["seasons"][y]}
+    rows = {y: summary["seasons"][y][pid] for y in years if (y, pid) in files and pid in summary["seasons"][y]}
     replay = [y for y in years if (y, pid) in files and files[y, pid]["replay_eligible"] > 0]
     if not rows and not replay:
         return jsonify(status="unavailable", message="No tunneling data for this pitcher and season."), 200
@@ -279,7 +286,7 @@ def asset(relative):
     candidate = _candidate()
     if candidate is None:
         abort(404)
-    root, _, _, files = candidate
+    root, manifest, _, files = candidate
     fixed = {"index.html", "static_api.js", "assets/manifest.json", "assets/batter_names.json"}
     match = SHARD.fullmatch(relative)
     if relative not in fixed and not (match and tuple(match.groups()) in files):
@@ -287,7 +294,11 @@ def asset(relative):
     path = (root / relative).resolve()
     if not path.is_relative_to(root) or not path.is_file():
         abort(404)
-    if relative == "index.html":
+    if relative == "assets/manifest.json" and current_app.config.get("TUNNELING_REHEARSAL_SCOPE") == "public100":
+        counts, _ = public_cohort()
+        view, _ = restrict_candidate(manifest, files, counts)
+        response = jsonify(view)
+    elif relative == "index.html":
         html = compact_camera(path.read_text(encoding="utf-8"))
         if request.args.get("scope") == "filtered":
             marker = "l.append(c,dot,tx);return l"
