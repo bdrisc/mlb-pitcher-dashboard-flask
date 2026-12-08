@@ -51,4 +51,6 @@ class Config:
     PREFERRED_URL_SCHEME = "https" if APP_ENV == "production" else "http"
     VIDEO_INDEX_PATH = os.getenv("VIDEO_INDEX_PATH")
     VIDEO_INLINE_ENABLED = environment_flag("VIDEO_INLINE_ENABLED", False)
+    TUNNELING_SITE_DIR = os.getenv("TUNNELING_SITE_DIR", "")
+    TUNNELING_MANIFEST_SHA256 = os.getenv("TUNNELING_MANIFEST_SHA256", "")
     JSON_SORT_KEYS = False
