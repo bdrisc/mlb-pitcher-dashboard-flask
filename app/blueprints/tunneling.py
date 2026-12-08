@@ -190,7 +190,8 @@ td,th{border-color:#dce1e6}th{background:#f7f8fa}
 header{margin-bottom:4px}
 .workspace,.sidebar{gap:5px}
 .workspaceLayout{gap:8px}
-#stage:not(:fullscreen) canvas{aspect-ratio:2.85/1}
+#stage:not(:fullscreen){width:86%;max-width:1000px;margin-inline:auto}
+#stage:not(:fullscreen) canvas{aspect-ratio:2.5/1}
 .grid>section{padding:7px;align-self:stretch;min-height:0}
 #pitches{max-height:88px;overflow-y:auto}
 .grid .scroll{max-height:100px;overflow:auto}
@@ -202,7 +203,7 @@ header{margin-bottom:4px}
 #scrub{margin-top:3px}
 .timelineDetails{margin-top:3px}
 .advanced{padding:6px 9px}
-@media(max-width:850px){#stage:not(:fullscreen) canvas{aspect-ratio:2.2/1}}
+@media(max-width:850px){#stage:not(:fullscreen){width:100%;max-width:none}#stage:not(:fullscreen) canvas{aspect-ratio:2.2/1}}
 </style>"""
 
 
@@ -259,6 +260,19 @@ def scoped_transport(source):
         ROW_MARKER, ROW_MARKER + "rows=await scopeRows(rows,path,q);", 1)
 
 
+def compact_camera(html):
+    """Adjust the embedded camera defaults without modifying pitch geometry."""
+    for old, new in (
+        ("catcher:{eye:[0,-11.6,4.15],target:[0,18.8,1.35],fov:24}",
+         "catcher:{eye:[0,-11.6,4.15],target:[0,18.8,1.35],fov:22}"),
+        ("pitcher:{eye:[0,66.2,7.0],target:[0,3.4,2.35],fov:21}",
+         "pitcher:{eye:[0,66.2,7.0],target:[0,3.4,2.35],fov:20}"),
+    ):
+        if html.count(old) == 1:
+            html = html.replace(old, new, 1)
+    return html
+
+
 @tunneling_blueprint.get("/pitch-tunneling/<path:relative>")
 def asset(relative):
     candidate = _candidate()
@@ -273,7 +287,7 @@ def asset(relative):
     if not path.is_relative_to(root) or not path.is_file():
         abort(404)
     if relative == "index.html":
-        html = path.read_text(encoding="utf-8")
+        html = compact_camera(path.read_text(encoding="utf-8"))
         if request.args.get("scope") == "filtered":
             marker = "l.append(c,dot,tx);return l"
             if html.count(marker) != 1:
