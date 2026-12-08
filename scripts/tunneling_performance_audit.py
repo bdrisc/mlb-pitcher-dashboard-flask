@@ -14,7 +14,10 @@ from statistics import median
 import subprocess
 import time
 from urllib.request import urlopen
-from tunneling_legacy_roundoff import evaluate
+if __package__:
+    from .tunneling_legacy_roundoff import evaluate
+else:
+    from tunneling_legacy_roundoff import evaluate
 
 BASE = "http://127.0.0.1:18081"
 MIB = 1024 * 1024
