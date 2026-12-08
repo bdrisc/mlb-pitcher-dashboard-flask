@@ -38,10 +38,6 @@ if (root) {
     playerId: document.querySelector("#player-id"),
     arsenal: document.querySelector("#arsenal-body"),
     arsenalView: document.querySelector("#arsenal-view"),
-    separationReference: document.querySelector("#separation-reference"),
-    separationBody: document.querySelector("#separation-body"),
-    separationTable: document.querySelector("#separation-table"),
-    separationEmpty: document.querySelector("#separation-empty"),
     transitionHead: document.querySelector("#transition-head"),
     transitionBody: document.querySelector("#transition-body"),
     transitionTable: document.querySelector("#transition-table"),
@@ -69,8 +65,6 @@ if (root) {
   const state = {
     pitchers: [],
     requestController: null,
-    separation: null,
-    separationPitcherId: null,
     ttoView: "performance",
     pairEffectiveness: null,
     pairPitcherId: null,
@@ -627,61 +621,6 @@ if (root) {
     updateArsenalView();
   }
 
-  function signedSeparation(value) {
-    if (value === null || value === undefined) return "—";
-    const rounded = Number(Number(value).toFixed(1)) || 0;
-    return `${rounded > 0 ? "+" : ""}${formatNumber(rounded)}`;
-  }
-
-  function renderSeparation(data, pitcherId) {
-    const previous = state.separationPitcherId === pitcherId ? elements.separationReference.value : null;
-    state.separation = data;
-    state.separationPitcherId = pitcherId;
-    elements.separationReference.replaceChildren();
-    appendOption(elements.separationReference, "", "All Pitch Pairs");
-    data.pitch_types.forEach((pitch) => {
-      appendOption(elements.separationReference, pitch.pitch_type, `${pitch.pitch_name} (${pitch.pitch_type})`);
-    });
-    const keepPrevious = previous !== null && (previous === "" || data.pitch_types.some((pitch) => pitch.pitch_type === previous));
-    elements.separationReference.value = keepPrevious ? previous : data.reference_pitch_type || "";
-    elements.separationReference.disabled = data.pitch_types.length < 2;
-    renderSeparationRows();
-  }
-
-  function renderSeparationRows() {
-    const data = state.separation;
-    if (!data) return;
-    const reference = elements.separationReference.value;
-    const pitches = new Map(data.pitch_types.map((pitch) => [pitch.pitch_type, pitch]));
-    const pairs = data.pairs.filter((pair) => !reference || [pair.pitch_a, pair.pitch_b].includes(reference));
-    elements.separationBody.replaceChildren();
-    setVisible(elements.separationEmpty, pairs.length === 0);
-    setVisible(elements.separationTable, pairs.length > 0);
-    pairs.forEach((pair) => {
-      const reverse = reference && pair.pitch_b === reference;
-      const a = pitches.get(reverse ? pair.pitch_b : pair.pitch_a);
-      const b = pitches.get(reverse ? pair.pitch_a : pair.pitch_b);
-      const sign = reverse ? -1 : 1;
-      const row = document.createElement("tr");
-      const label = document.createElement("th");
-      label.scope = "row";
-      label.textContent = `${a.pitch_name} (${a.pitch_type})`;
-      row.append(label);
-      tableCell(row, `${b.pitch_name} (${b.pitch_type})`);
-      const velocity = tableCell(row, formatNumber(pair.velocity_gap_mph));
-      velocity.title = `Mean velocity gap. ${a.pitch_type}: ${formatCount(a.velocity_pitch_count)} of ${formatCount(a.pitch_count)} pitches; ${b.pitch_type}: ${formatCount(b.velocity_pitch_count)} of ${formatCount(b.pitch_count)} pitches. B minus A: ${signedSeparation(pair.velocity_difference_mph === null ? null : sign * pair.velocity_difference_mph)} mph.`;
-      const coverage = `Joint HB/IVB tracking: ${a.pitch_type} ${formatCount(a.movement_pitch_count)}/${formatCount(a.pitch_count)}; ${b.pitch_type} ${formatCount(b.movement_pitch_count)}/${formatCount(b.pitch_count)}. Differences are B minus A in catcher-perspective coordinates.`;
-      tableCell(row, signedSeparation(pair.horizontal_difference_inches === null ? null : sign * pair.horizontal_difference_inches)).title = coverage;
-      tableCell(row, signedSeparation(pair.vertical_difference_inches === null ? null : sign * pair.vertical_difference_inches)).title = coverage;
-      tableCell(row, formatNumber(pair.movement_gap_inches)).title = `Distance between mean movement vectors, not the difference of their magnitudes. ${coverage}`;
-      const sequenceCoverage = `Consecutive ${pair.pitch_a} ↔ ${pair.pitch_b} pitches to the same batter, pooling both directions. ${formatCount(pair.observed_sequence_pair_count)} observed pairs. Filters apply to the second pitch.`;
-      tableCell(row, formatNumber(pair.release_gap_inches)).title = `Mean 3D release-point distance over ${formatCount(pair.release_pair_count)} tracked pairs. ${sequenceCoverage}`;
-      tableCell(row, signedSeparation(pair.late_separation_inches)).title = `Mean plate gap minus tunnel gap over ${formatCount(pair.late_separation_pair_count)} tracked pairs. Tunnel point: 23.8 ft before the front of the plate. Positive: paths spread apart; negative: they converge. Not pure pitch break. ${sequenceCoverage}`;
-      elements.separationBody.append(row);
-    });
-    prepareResponsiveRows(elements.separationBody);
-  }
-
   function renderTransitions(matrix) {
     const { pitch_types: types, rows } = matrix;
     elements.transitionHead.replaceChildren();
@@ -1123,7 +1062,7 @@ if (root) {
     renderMetricCards(overall);
     renderArsenal(profile.arsenal);
     renderPitchRoles(profile.pitch_roles, profile.arsenal);
-    renderSeparation(profile.pitch_separation, pitcher.mlb_id);
+    window.PitchTunneling?.render(profile);
     renderTransitions(profile.pitch_transition_matrix);
     renderPitchPairEffectiveness(profile.pitch_pair_effectiveness, pitcher.mlb_id);
     renderSplits(profile.platoon_splits);
@@ -1138,6 +1077,7 @@ if (root) {
     state.requestController = controller;
     clearMessages();
     window.PitchVideo?.clear();
+    window.PitchTunneling?.clear();
     setVisible(elements.content, false);
     setLoading(true);
     window.SavantCharts?.setLoading(true);
@@ -1232,7 +1172,6 @@ if (root) {
     });
   });
   elements.arsenalView.addEventListener("change", updateArsenalView);
-  elements.separationReference.addEventListener("change", renderSeparationRows);
   elements.pairPrevious.addEventListener("change", renderPitchPairRows);
   elements.pairToggle.addEventListener("click", () => {
     state.pairExpanded = !state.pairExpanded;
