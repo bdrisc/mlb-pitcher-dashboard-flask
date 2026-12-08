@@ -149,3 +149,11 @@ def test_sanitized_phase8b_engine_provenance_is_bound_to_exact_release():
     assert _verified_filtered_engine(manifest, with_provenance, digest)
     with_provenance["source_feature_provenance"]["feature_code_sha256"] = "0" * 64
     assert not _verified_filtered_engine(manifest, with_provenance, digest)
+
+
+def test_embedded_camera_defaults_are_compact_and_only_change_fov():
+    from app.blueprints.tunneling import compact_camera
+    source = ("catcher:{eye:[0,-11.6,4.15],target:[0,18.8,1.35],fov:24},"
+              "pitcher:{eye:[0,66.2,7.0],target:[0,3.4,2.35],fov:21}")
+    assert compact_camera(source) == source.replace("fov:24", "fov:22").replace("fov:21", "fov:20")
+    assert compact_camera("unrecognized camera preset") == "unrecognized camera preset"
