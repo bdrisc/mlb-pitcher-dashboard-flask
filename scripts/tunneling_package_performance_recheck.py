@@ -9,7 +9,10 @@ from hashlib import sha256
 import json
 from pathlib import Path
 from statistics import median
-from tunneling_legacy_roundoff import evaluate
+if __package__:
+    from .tunneling_legacy_roundoff import evaluate
+else:
+    from tunneling_legacy_roundoff import evaluate
 
 PACKAGE_SHA="191b9b908831d7636fbd60ce6817fe1fde295af7fb6df4d66f40960bebdc0a36"
 MIB=1024**2
