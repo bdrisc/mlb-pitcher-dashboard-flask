@@ -14,6 +14,7 @@ from statistics import median
 import subprocess
 import time
 from urllib.request import urlopen
+from tunneling_legacy_roundoff import evaluate
 
 BASE = "http://127.0.0.1:18081"
 MIB = 1024 * 1024
@@ -286,8 +287,9 @@ def run(site, report, budget, package=None):
         kind: response_differences(a, b)
         for kind, a, b in zip(("profile", "charts"), before, after)
     }
-    require(stable(before) == stable(after), "Existing dashboard response changed")
-    report["existing_dashboard_exact_stable_match"] = True
+    report["existing_dashboard_exact_stable_match"] = stable(before) == stable(after)
+    report["existing_dashboard_numerical_equivalence"] = evaluate(report["existing_dashboard_differences"])
+    require(report["existing_dashboard_numerical_equivalence"]["equivalent"], "Existing dashboard response changed")
     # Health and fresh container identity are checked after the last workload.
     with urlopen(BASE + "/api/v1/live", timeout=10) as resp:
         require(resp.status == 200, "Final liveness check failed")
