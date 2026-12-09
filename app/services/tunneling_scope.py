@@ -3,18 +3,28 @@
 Filters apply to the current (second) pitch, never to both pitches or to a
 prefiltered sequence. Raw pitch identities are retained for replay.
 """
-from functools import lru_cache
-from hashlib import sha256
+
 import gzip
 import json
 import math
+from functools import lru_cache
+from hashlib import sha256
 
 import numpy as np
 
 from .tunneling_engine.phase7_features import actual, pack_pairs
 
-METRICS = ("xz_distance", "angle_150", "angle_distance", "mean_150",
-           "plate_sep", "gain", "flight_delta", "peak_150", "rate_150")
+METRICS = (
+    "xz_distance",
+    "angle_150",
+    "angle_distance",
+    "mean_150",
+    "plate_sep",
+    "gain",
+    "flight_delta",
+    "peak_150",
+    "rate_150",
+)
 FEATURE_SHA256 = "608529570aaf1249025d6701a8671863d0936bd88fc5ec7c09e51af198baaf1f"
 
 
@@ -59,7 +69,11 @@ def load_shard(root, season, pitcher, digest, expected_rows):
         raise ValueError("Pitch shard checksum mismatch")
     data = json.loads(gzip.decompress(raw))
     fields = data["fields"]
-    if data["schema"] != "tunneling-export-1" or len(data["rows"]) != expected_rows or len(set(fields)) != len(fields):
+    if (
+        data["schema"] != "tunneling-export-1"
+        or len(data["rows"]) != expected_rows
+        or len(set(fields)) != len(fields)
+    ):
         raise ValueError("Pitch shard schema/count mismatch")
     rows = []
     for values in data["rows"]:
@@ -85,11 +99,16 @@ def _aggregate(frame, name):
         values = np.asarray([float(format(float(v), ".10g")) for v in values], dtype=np.float32)
         if not np.isfinite(values).all():
             raise ValueError("Nonfinite metric")
-        result[key] = {"value": float(values.mean(dtype=np.float64)) if len(values) else None,
-                       "n": len(values)}
-    return {"name": name, "pairs": pairs,
-            "coverage_150": result["angle_150"]["n"] / pairs if pairs else None,
-            "metrics": result}
+        result[key] = {
+            "value": float(values.mean(dtype=np.float64)) if len(values) else None,
+            "n": len(values),
+        }
+    return {
+        "name": name,
+        "pairs": pairs,
+        "coverage_150": result["angle_150"]["n"] / pairs if pairs else None,
+        "metrics": result,
+    }
 
 
 def select_scope(rows, filters, reference=None):
@@ -109,9 +128,18 @@ def select_scope(rows, filters, reference=None):
             a, b = full["metrics"][key], reference["metrics"][key]
             if a["n"] != b["n"] or (a["value"] is None) != (b["value"] is None):
                 raise ValueError("Canonical metric coverage mismatch: " + key)
-            if a["value"] is not None and not math.isclose(a["value"], b["value"], rel_tol=2e-6, abs_tol=2e-6):
+            if a["value"] is not None and not math.isclose(
+                a["value"], b["value"], rel_tol=2e-6, abs_tol=2e-6
+            ):
                 raise ValueError("Canonical metric mean mismatch: " + key)
-    keys = [f"{int(g)}:{int(pa)}:{int(pn)}" for g, pa, pn in zip(frame["game"], frame["pa"], frame["pn"])] if len(frame) else []
+    keys = (
+        [
+            f"{int(g)}:{int(pa)}:{int(pn)}"
+            for g, pa, pn in zip(frame["game"], frame["pa"], frame["pn"])
+        ]
+        if len(frame)
+        else []
+    )
     mask = [k in matching for k in keys]
     selected = frame.loc[mask] if len(frame) else frame
     previous = {}

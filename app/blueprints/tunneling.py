@@ -3,25 +3,36 @@
 Production defaults off; explicit activation accepts only the pinned scoped package.
 No pitch geometry or percentile calculations are duplicated here.
 """
-from functools import lru_cache
-from hashlib import sha256
+
 import json
 import math
 import re
-from statistics import median
+from functools import lru_cache
+from hashlib import sha256
 from pathlib import Path
+from statistics import median
 
 from flask import Blueprint, Response, abort, current_app, jsonify, request, send_file, url_for
+
 from app.services.filters import FilterValidationError, parse_pitch_filters
-from app.services.tunneling_scope import FEATURE_SHA256, filtered_season
 from app.services.tunneling_filter_index import indexed_season
 from app.services.tunneling_release_scope import public_cohort, restrict_candidate
-from app.services.tunneling_scoped_package import load_package, AUDIT_SHA, SCOPE
+from app.services.tunneling_scope import FEATURE_SHA256, filtered_season
+from app.services.tunneling_scoped_package import AUDIT_SHA, SCOPE, load_package
 
 tunneling_blueprint = Blueprint("tunneling", __name__)
 SCHEMA = "tunneling-export-1"
-METRICS = ("xz_distance", "angle_150", "angle_distance", "mean_150",
-           "plate_sep", "gain", "flight_delta", "peak_150", "rate_150")
+METRICS = (
+    "xz_distance",
+    "angle_150",
+    "angle_distance",
+    "mean_150",
+    "plate_sep",
+    "gain",
+    "flight_delta",
+    "peak_150",
+    "rate_150",
+)
 SHARD = re.compile(r"assets/pitches/(2025|2026)/([0-9]+)\.json\.gz")
 
 # Phase 8B deliberately strips private filesystem provenance from its static
@@ -34,7 +45,8 @@ VALIDATED_SANITIZED_RELEASE = {
     "manifest_sha256": "30ae7dd66778ecf12e877f0347622d238bf2d4b13dce24ace775e9b56eac73d8",
     "summary_sha256": "c5e60b15f050cbf9e816676e07cd13c9344c49314f4dffe16b3019f2faf391a7",
     "source_report_sha256": "db81b19b3584ebca68a3c30010016e49e3f7b45fd1dbaba7f052fa3c37d4fdf8",
-    "source_leaderboards_sha256": "320734dbdd5dec8cb88c2e755fc75c28374e7e6985e3805161ab4f104446bc04",
+    "source_leaderboards_sha256": "320734dbdd5dec8cb88c2e755fc75c28374e7e6985e3805161ab4f1"
+    "04446bc04",
     "source_audit_sha256": "18b05dff5b8c7e87d839aeda18e15e21421ff1e2ab68f4994144658ca1dc1db7",
     "feature_code_sha256": FEATURE_SHA256,
 }
@@ -43,8 +55,9 @@ VALIDATED_SANITIZED_RELEASE = {
 def _verified_filtered_engine(manifest, summary, manifest_digest):
     provenance = summary.get("source_feature_provenance")
     if provenance is not None:
-        return (provenance.get("feature_code_sha256") == FEATURE_SHA256
-                and provenance.get("source_audit_sha256") == manifest.get("source_audit_sha256"))
+        return provenance.get("feature_code_sha256") == FEATURE_SHA256 and provenance.get(
+            "source_audit_sha256"
+        ) == manifest.get("source_audit_sha256")
     expected = VALIDATED_SANITIZED_RELEASE
     return (
         manifest_digest == expected["manifest_sha256"]
@@ -54,7 +67,6 @@ def _verified_filtered_engine(manifest, summary, manifest_digest):
         and manifest.get("source_audit_sha256") == expected["source_audit_sha256"]
         and expected["feature_code_sha256"] == FEATURE_SHA256
     )
-
 
 
 def _read(root, relative):
@@ -70,7 +82,11 @@ def _load(root, expected):
     if sha256(manifest_bytes).hexdigest() != expected:
         raise ValueError("Manifest hash mismatch")
     manifest = json.loads(manifest_bytes)
-    if (manifest.get("schema"), manifest.get("status"), manifest.get("coverage")) != (SCHEMA, "PASS", "all"):
+    if (manifest.get("schema"), manifest.get("status"), manifest.get("coverage")) != (
+        SCHEMA,
+        "PASS",
+        "all",
+    ):
         raise ValueError("Full validated candidate required")
     if manifest.get("index_status", {}).get("mode") != "full":
         raise ValueError("Sample candidates are not supported")
@@ -92,12 +108,17 @@ def _scoped_package():
     # Ambiguous or mixed full/scoped configuration must fail closed.
     config = current_app.config
     local = config.get("APP_ENV") == "development"
-    public = (config.get("APP_ENV") == "production" and
-              config.get("TUNNELING_PUBLIC_ENABLED") is True and
-              config.get("BEHIND_PROXY") is True)
-    if (not (local or public) or
-            config.get("TUNNELING_REHEARSAL_SCOPE") != "public100" or
-            config.get("TUNNELING_SITE_DIR") or config.get("TUNNELING_FILTER_INDEX_DIR")):
+    public = (
+        config.get("APP_ENV") == "production"
+        and config.get("TUNNELING_PUBLIC_ENABLED") is True
+        and config.get("BEHIND_PROXY") is True
+    )
+    if (
+        not (local or public)
+        or config.get("TUNNELING_REHEARSAL_SCOPE") != "public100"
+        or config.get("TUNNELING_SITE_DIR")
+        or config.get("TUNNELING_FILTER_INDEX_DIR")
+    ):
         raise ValueError("Invalid scoped package configuration")
     return load_package(config["TUNNELING_PACKAGE_DIR"], config.get("TUNNELING_PACKAGE_SHA256", ""))
 
@@ -106,7 +127,12 @@ def _candidate():
     if current_app.config.get("TUNNELING_PACKAGE_DIR"):
         try:
             package = _scoped_package()
-            return package.root / "replay", {**package.manifest, "source_audit_sha256": AUDIT_SHA}, package.summary, package.files
+            return (
+                package.root / "replay",
+                {**package.manifest, "source_audit_sha256": AUDIT_SHA},
+                package.summary,
+                package.files,
+            )
         except (OSError, ValueError, KeyError, TypeError):
             current_app.logger.warning("Scoped tunneling package unavailable or invalid")
             return None
@@ -144,12 +170,17 @@ def _league_medians(rows, policy):
             metrics = row.get("metrics", {})
             metric = metrics.get(key, {})
             value = metric.get("value")
-            if (metrics.get("angle_150", {}).get("n", 0) >= reference_min
-                    and metric.get("n", 0) >= metric_min
-                    and isinstance(value, (int, float)) and math.isfinite(value)):
+            if (
+                metrics.get("angle_150", {}).get("n", 0) >= reference_min
+                and metric.get("n", 0) >= metric_min
+                and isinstance(value, (int, float))
+                and math.isfinite(value)
+            ):
                 values.append(value)
-        result[key] = {"value": median(values) if len(values) >= min_peers else None,
-                       "peer_n": len(values)}
+        result[key] = {
+            "value": median(values) if len(values) >= min_peers else None,
+            "peer_n": len(values),
+        }
     return result
 
 
@@ -164,7 +195,9 @@ def pitcher_tunneling(pitcher_id):
     try:
         filters = parse_pitch_filters(args, forbidden=frozenset({"pitcher"}))
     except FilterValidationError as exc:
-        return jsonify(status="unavailable", message="Invalid tunneling filters.", details=exc.errors), 400
+        return jsonify(
+            status="unavailable", message="Invalid tunneling filters.", details=exc.errors
+        ), 400
     filtered = any(k != "season" for k in filters.to_dict())
     candidate = _candidate()
     if candidate is None:
@@ -172,14 +205,24 @@ def pitcher_tunneling(pitcher_id):
     root, manifest, summary, files = candidate
     pid = str(pitcher_id)
     years = ["2025", "2026"] if season == "all" else [season]
-    rows = {y: summary["seasons"][y][pid] for y in years if (y, pid) in files and pid in summary["seasons"][y]}
+    rows = {
+        y: summary["seasons"][y][pid]
+        for y in years
+        if (y, pid) in files and pid in summary["seasons"][y]
+    }
     replay = [y for y in years if (y, pid) in files and files[y, pid]["replay_eligible"] > 0]
     if not rows and not replay:
-        return jsonify(status="unavailable", message="No tunneling data for this pitcher and season."), 200
+        return jsonify(
+            status="unavailable", message="No tunneling data for this pitcher and season."
+        ), 200
     scoped = summary.get("scope") == SCOPE
     if filtered:
-        if not scoped and not _verified_filtered_engine(manifest, summary, current_app.config.get("TUNNELING_MANIFEST_SHA256")):
-            return jsonify(status="unavailable", message="Filtered engine version does not match this release."), 200
+        if not scoped and not _verified_filtered_engine(
+            manifest, summary, current_app.config.get("TUNNELING_MANIFEST_SHA256")
+        ):
+            return jsonify(
+                status="unavailable", message="Filtered engine version does not match this release."
+            ), 200
         result, selected_years, scope = {}, [], {"current": [], "previous": {}}
         try:
             for y in years:
@@ -193,13 +236,25 @@ def pitcher_tunneling(pitcher_id):
                     # Never silently fall back to expensive geometry if an index
                     # is configured but invalid. Fail closed.
                     row, identities = indexed_season(
-                        index_root, current_app.config["TUNNELING_MANIFEST_SHA256"],
-                        manifest["leaderboards"]["summary_sha256"], y, pid, file,
-                        filters, rows.get(y))
+                        index_root,
+                        current_app.config["TUNNELING_MANIFEST_SHA256"],
+                        manifest["leaderboards"]["summary_sha256"],
+                        y,
+                        pid,
+                        file,
+                        filters,
+                        rows.get(y),
+                    )
                 else:
                     row, identities = filtered_season(
-                        root, y, pid, file["gzip_sha256"], file["rows"], filters,
-                        json.dumps(rows.get(y), sort_keys=True))
+                        root,
+                        y,
+                        pid,
+                        file["gzip_sha256"],
+                        file["rows"],
+                        filters,
+                        json.dumps(rows.get(y), sort_keys=True),
+                    )
                 result[y] = row
                 scope["current"].extend(identities["current"])
                 scope["previous"].update(identities["previous"])
@@ -207,16 +262,37 @@ def pitcher_tunneling(pitcher_id):
                     selected_years.append(y)
         except (ValueError, OSError, KeyError, TypeError, AssertionError, OverflowError):
             current_app.logger.exception("Filtered tunneling parity or source validation failed")
-            return jsonify(status="unavailable", message="Filtered tunneling could not be validated."), 200
-        return jsonify(status="ok", scope="filtered", seasons=result,
-                       season_reference=rows, replay_seasons=selected_years, replay_scope=scope,
-                       embed_url=url_for("tunneling.asset", relative="index.html"),
-                       policy=summary["policy"], source_audit_sha256=manifest["source_audit_sha256"])
-    return jsonify(status="ok", scope="full_season", seasons=rows, replay_seasons=replay,
-                   embed_url=url_for("tunneling.asset", relative="index.html"),
-                   policy=summary["policy"], source_audit_sha256=manifest["source_audit_sha256"],
-                   league_medians={y: (summary["league_medians"][y] if scoped else
-                       _league_medians(summary["seasons"][y], summary["policy"])) for y in rows})
+            return jsonify(
+                status="unavailable", message="Filtered tunneling could not be validated."
+            ), 200
+        return jsonify(
+            status="ok",
+            scope="filtered",
+            seasons=result,
+            season_reference=rows,
+            replay_seasons=selected_years,
+            replay_scope=scope,
+            embed_url=url_for("tunneling.asset", relative="index.html"),
+            policy=summary["policy"],
+            source_audit_sha256=manifest["source_audit_sha256"],
+        )
+    return jsonify(
+        status="ok",
+        scope="full_season",
+        seasons=rows,
+        replay_seasons=replay,
+        embed_url=url_for("tunneling.asset", relative="index.html"),
+        policy=summary["policy"],
+        source_audit_sha256=manifest["source_audit_sha256"],
+        league_medians={
+            y: (
+                summary["league_medians"][y]
+                if scoped
+                else _league_medians(summary["seasons"][y], summary["policy"])
+            )
+            for y in rows
+        },
+    )
 
 
 THEME = """<style>
@@ -252,7 +328,7 @@ header{margin-bottom:4px}
 .timelineDetails{margin-top:3px}
 .advanced{padding:6px 9px}
 @media(max-width:850px){#stage:not(:fullscreen){width:100%;max-width:none}#stage:not(:fullscreen) canvas{aspect-ratio:2.2/1}}
-</style>"""
+</style>"""  # noqa: E501 -- preserve exact embedded browser source
 
 
 # The dashboard adapter restricts the static transport by verified current-pitch
@@ -293,9 +369,11 @@ SCOPE_JS = """
   }
   return rows.filter(r=>keep.has(scopeKey(r))).map(r=>({...r,dashboard_context:!current.has(scopeKey(r))}));
  }
-"""
+"""  # noqa: E501 -- preserve exact embedded browser source
 SCOPE_MARKER = "let lookup=await names()"
 ROW_MARKER = ".flat().sort(keycmp);"
+
+
 def scoped_transport(source):
     # Pin the expected adapter structure; never silently serve an unscoped
     # visualizer if a later canonical release changes these hooks.
@@ -305,16 +383,21 @@ def scoped_transport(source):
     if source.count(anchor) != 1:
         raise ValueError("Unsupported static transport API")
     return source.replace(anchor, SCOPE_JS + anchor, 1).replace(
-        ROW_MARKER, ROW_MARKER + "rows=await scopeRows(rows,path,q);", 1)
+        ROW_MARKER, ROW_MARKER + "rows=await scopeRows(rows,path,q);", 1
+    )
 
 
 def compact_camera(html):
     """Adjust the embedded camera defaults without modifying pitch geometry."""
     for old, new in (
-        ("catcher:{eye:[0,-11.6,4.15],target:[0,18.8,1.35],fov:24}",
-         "catcher:{eye:[0,-11.6,4.15],target:[0,18.8,1.35],fov:22}"),
-        ("pitcher:{eye:[0,66.2,7.0],target:[0,3.4,2.35],fov:21}",
-         "pitcher:{eye:[0,66.2,7.0],target:[0,3.4,2.35],fov:20}"),
+        (
+            "catcher:{eye:[0,-11.6,4.15],target:[0,18.8,1.35],fov:24}",
+            "catcher:{eye:[0,-11.6,4.15],target:[0,18.8,1.35],fov:22}",
+        ),
+        (
+            "pitcher:{eye:[0,66.2,7.0],target:[0,3.4,2.35],fov:21}",
+            "pitcher:{eye:[0,66.2,7.0],target:[0,3.4,2.35],fov:20}",
+        ),
     ):
         if html.count(old) == 1:
             html = html.replace(old, new, 1)
@@ -351,15 +434,20 @@ def asset(relative):
         # Only project PASS after the package and raw manifest have been verified.
         view = json.loads(raw)
         index_status = view.get("index_status", {})
-        if (view.get("status") != "PASS" or
-                index_status.get("mode") != SCOPE or
-                index_status.get("seasons") != [{"season": 2026, "rows": 259110}] or
-                index_status.get("status", "PASS") != "PASS"):
+        if (
+            view.get("status") != "PASS"
+            or index_status.get("mode") != SCOPE
+            or index_status.get("seasons") != [{"season": 2026, "rows": 259110}]
+            or index_status.get("status", "PASS") != "PASS"
+        ):
             abort(503)
         response = jsonify({**view, "index_status": {**index_status, "status": "PASS"}})
     elif scoped and relative not in ("index.html", "static_api.js"):
         response = Response(raw, mimetype="application/gzip" if match else "application/json")
-    elif relative == "assets/manifest.json" and current_app.config.get("TUNNELING_REHEARSAL_SCOPE") == "public100":
+    elif (
+        relative == "assets/manifest.json"
+        and current_app.config.get("TUNNELING_REHEARSAL_SCOPE") == "public100"
+    ):
         counts, _ = public_cohort()
         view, _ = restrict_candidate(manifest, files, counts)
         response = jsonify(view)
@@ -369,13 +457,21 @@ def asset(relative):
             marker = "l.append(c,dot,tx);return l"
             if html.count(marker) != 1:
                 abort(503)
-            html = html.replace(marker, "if(p.raw?.dashboard_context&&!$('blind').checked)tx.textContent+=' · prior pitch';" + marker, 1)
+            html = html.replace(
+                marker,
+                "if(p.raw?.dashboard_context&&!$('blind').checked)tx.textContent+=' · prior pitch';"
+                + marker,
+                1,
+            )
         response = Response(html.replace("</head>", THEME + "</head>", 1), mimetype="text/html")
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
     elif relative == "static_api.js":
         try:
-            response = Response(scoped_transport(_asset_text(raw) if scoped else path.read_text(encoding="utf-8")), mimetype="application/javascript")
+            response = Response(
+                scoped_transport(_asset_text(raw) if scoped else path.read_text(encoding="utf-8")),
+                mimetype="application/javascript",
+            )
         except ValueError:
             abort(503)
     else:

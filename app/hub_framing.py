@@ -17,9 +17,11 @@ def allow_hub_frame(app, request, response):
     ):
         return
     report = request.path == "/savant-card" and request.args.getlist("hub_embed") == ["1"]
-    nested = (request.path == "/pitch-tunneling/index.html" and
-              request.args.getlist("embed") == ["1"] and
-              app.config.get("TUNNELING_PUBLIC_ENABLED") is True)
+    nested = (
+        request.path == "/pitch-tunneling/index.html"
+        and request.args.getlist("embed") == ["1"]
+        and app.config.get("TUNNELING_PUBLIC_ENABLED") is True
+    )
     if not (report or nested):
         return
 

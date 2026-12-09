@@ -1,28 +1,54 @@
 """Synthetic regression cases for the dashboard-only scoped canonical engine."""
+
 from datetime import date
-import math
 
 import pytest
 
-from app.services.filters import PitchFilters
-from app.services.tunneling_scope import matches, select_scope, _aggregate, pitch_key
-from app.services.tunneling_engine.phase7_features import pack_pairs
 from app.blueprints.tunneling import scoped_transport
+from app.services.filters import PitchFilters
+from app.services.tunneling_engine.phase7_features import pack_pairs
+from app.services.tunneling_scope import _aggregate, matches, select_scope
 
 
 def pitch(number, code="FF", **overrides):
-    row = dict(game_pk=100, at_bat_number=1, pitch_number=number,
-               game_year=2026, game_date="2026-05-02", pitcher=123,
-               batter=456, player_name="Synthetic, Pitcher", stand="R",
-               p_throws="R", pitch_type=code, description="ball",
-               events="", home_team="BOS", away_team="NYY", inning_topbot="Top",
-               balls=number - 1, strikes=0,
-               plate_x=0.1 * number, plate_z=2.1 + 0.15 * number,
-               vx0=2.0, vy0=-135.0 + number, vz0=-3.0,
-               ax=-8.0, ay=25.0, az=-20.0,
-               release_pos_x=1.0, release_pos_y=54.0, release_pos_z=6.0,
-               release_speed=91, release_extension=6,
-               release_spin_rate=2200, pfx_x=0.5, pfx_z=1.0, sz_top=3.5, sz_bot=1.5)
+    row = dict(
+        game_pk=100,
+        at_bat_number=1,
+        pitch_number=number,
+        game_year=2026,
+        game_date="2026-05-02",
+        pitcher=123,
+        batter=456,
+        player_name="Synthetic, Pitcher",
+        stand="R",
+        p_throws="R",
+        pitch_type=code,
+        description="ball",
+        events="",
+        home_team="BOS",
+        away_team="NYY",
+        inning_topbot="Top",
+        balls=number - 1,
+        strikes=0,
+        plate_x=0.1 * number,
+        plate_z=2.1 + 0.15 * number,
+        vx0=2.0,
+        vy0=-135.0 + number,
+        vz0=-3.0,
+        ax=-8.0,
+        ay=25.0,
+        az=-20.0,
+        release_pos_x=1.0,
+        release_pos_y=54.0,
+        release_pos_z=6.0,
+        release_speed=91,
+        release_extension=6,
+        release_spin_rate=2200,
+        pfx_x=0.5,
+        pfx_z=1.0,
+        sz_top=3.5,
+        sz_bot=1.5,
+    )
     row.update(overrides)
     return row
 
@@ -58,14 +84,27 @@ def test_automatic_and_missing_pitch_slots_never_create_pairs():
 
 def test_all_dashboard_filter_fields_and_inclusive_dates():
     row = pitch(2, "SL", balls=1, strikes=2)
-    filters = PitchFilters(team="BOS", home_away="home", pitch_types=("SL",),
-                           batter_sides=("R",), count_group="two_strikes",
-                           date_from=date(2026, 5, 2), date_to=date(2026, 5, 2))
+    filters = PitchFilters(
+        team="BOS",
+        home_away="home",
+        pitch_types=("SL",),
+        batter_sides=("R",),
+        count_group="two_strikes",
+        date_from=date(2026, 5, 2),
+        date_to=date(2026, 5, 2),
+    )
     assert matches(row, filters)
-    for change in ({"team": "NYY"}, {"home_away": "away"}, {"pitch_types": ("FF",)},
-                   {"batter_sides": ("L",)}, {"count_group": "even"},
-                   {"date_from": date(2026, 5, 3)}, {"date_to": date(2026, 5, 1)}):
+    for change in (
+        {"team": "NYY"},
+        {"home_away": "away"},
+        {"pitch_types": ("FF",)},
+        {"batter_sides": ("L",)},
+        {"count_group": "even"},
+        {"date_from": date(2026, 5, 3)},
+        {"date_to": date(2026, 5, 1)},
+    ):
         from dataclasses import replace
+
         assert not matches(row, replace(filters, **change))
     assert matches(row, PitchFilters(balls=1, strikes=2))
     assert not matches(row, PitchFilters(balls=0, strikes=2))
@@ -81,9 +120,11 @@ def test_full_season_reference_mismatch_fails_closed():
 
 
 def test_static_transport_injection_is_pinned_and_fails_closed():
-    source = ("const StaticPitchAPI=(()=>{\n async function api(path,q={}){"
-              "let rows=[]; rows=rows.flat().sort(keycmp);let lookup=await names();"
-              "return rows;}\n})();")
+    source = (
+        "const StaticPitchAPI=(()=>{\n async function api(path,q={}){"
+        "let rows=[]; rows=rows.flat().sort(keycmp);let lookup=await names();"
+        "return rows;}\n})();"
+    )
     patched = scoped_transport(source)
     assert "rows=await scopeRows(rows,path,q);" in patched
     assert "dashboard_context:!current.has(scopeKey(r))" in patched

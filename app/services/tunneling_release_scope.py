@@ -3,9 +3,10 @@
 This is not production authorization. Never use it to expose the full candidate
 on a public host. Keep the original league summary as the percentile reference.
 """
+
+import json
 from functools import lru_cache
 from hashlib import sha256
-import json
 from pathlib import Path
 
 COHORT_PATH = Path(__file__).resolve().parents[2] / "data" / "public_release_2026_top100.json"
@@ -15,7 +16,11 @@ COHORT_PATH = Path(__file__).resolve().parents[2] / "data" / "public_release_202
 def public_cohort():
     raw = COHORT_PATH.read_bytes()
     source = json.loads(raw)
-    if source.get("release") != "public-2026-top100" or source.get("season") != 2026 or source.get("pitchers") != 100:
+    if (
+        source.get("release") != "public-2026-top100"
+        or source.get("season") != 2026
+        or source.get("pitchers") != 100
+    ):
         raise ValueError("Unexpected public cohort definition")
     rows = source["cohort"]
     counts = {str(r["mlbam_id"]): r["pitch_rows"] for r in rows}
@@ -33,8 +38,11 @@ def restrict_candidate(manifest, files, counts):
     # original canonical summary before any selection.
     view = {**manifest, "files": list(selected.values())}
     view["coverage"] = "public100-rehearsal"
-    view["index_status"] = {**manifest["index_status"], "mode": "public100-rehearsal",
-                            "seasons": [{"season": 2026, "rows": sum(counts.values())}]}
+    view["index_status"] = {
+        **manifest["index_status"],
+        "mode": "public100-rehearsal",
+        "seasons": [{"season": 2026, "rows": sum(counts.values())}],
+    }
     # No league leaderboard download through the restricted replay adapter.
     view.pop("leaderboards", None)
     return view, selected
