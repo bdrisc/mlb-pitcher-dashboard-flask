@@ -1,0 +1,15 @@
+# Optional local-only overlay. Do not use in production.
+services:
+  web:
+    # Compose 2.24.4+; local candidate must not be exposed on LAN interfaces.
+    ports: !override
+      - "127.0.0.1:8080:8080"
+    environment:
+      TUNNELING_REHEARSAL_SCOPE: "${TUNNELING_REHEARSAL_SCOPE:-all}"
+      TUNNELING_SITE_DIR: /tunneling-candidate
+      TUNNELING_MANIFEST_SHA256: "${TUNNELING_MANIFEST_SHA256:?Set the validated candidate manifest SHA-256}"
+    volumes:
+      - type: bind
+        source: "${TUNNELING_SITE_DIR:?Set the existing Phase 8B site_candidate directory}"
+        target: /tunneling-candidate
+        read_only: true

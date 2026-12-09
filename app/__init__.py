@@ -10,6 +10,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.blueprints.api import api_blueprint
 from app.blueprints.main import main_blueprint
+from app.blueprints.tunneling import tunneling_blueprint
 from app.commands.fangraphs import fangraphs_cli
 from app.commands.movement_reference import movement_reference_cli
 from app.commands.published import published_cli
@@ -64,6 +65,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.extensions["pitch_data_store"] = store
 
     app.register_blueprint(main_blueprint)
+    app.register_blueprint(tunneling_blueprint)
     app.register_blueprint(api_blueprint, url_prefix="/api/v1")
     app.cli.add_command(statcast_cli)
     app.cli.add_command(fangraphs_cli)

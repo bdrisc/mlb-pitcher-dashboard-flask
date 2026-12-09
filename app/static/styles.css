@@ -2416,3 +2416,23 @@ summary,
   #savant-app .profile-hero { padding: 14px; }
   #savant-app .player-identity h2 { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* Canonical full-season tunneling section */
+.tunneling-muted {color:var(--muted); font-size:.88rem; line-height:1.5}
+.tunneling-season {margin: 2px 0 5px}
+#tunneling-status:empty {display:none}
+.tunneling-season h3 {color:var(--brand-dark); margin:0 0 4px}
+.tunneling-metric-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:7px}
+.tunneling-metric {display:flex; flex-direction:column; gap:2px; min-width:0; border:1px solid var(--line); background:var(--surface-soft); border-radius:6px; padding:6px 8px}
+.tunneling-metric strong {font-size:1.3rem; font-variant-numeric:tabular-nums; color:var(--brand-dark)}
+.tunneling-metric progress {width:100%; height:6px; accent-color:var(--brand)}
+.tunneling-metric .tunneling-muted,.tunneling-metric small {font-size:.78rem; line-height:1.25}
+.tunneling-metric strong {line-height:1.15}
+.tunneling-actions {display:flex;justify-content:flex-end;align-items:center}
+#tunneling-launch {display:inline-flex;align-items:center;gap:5px;padding:3px 0;margin:2px 0 5px;color:var(--brand);text-decoration:none;font-size:.75rem;font-weight:800}
+#tunneling-launch:hover {text-decoration:underline}
+#tunneling-launch[hidden],#tunneling-viewer[hidden] {display:none!important}
+.tunneling-actions:has(#tunneling-launch[hidden]) {display:none}
+#tunneling-viewer {width:100%; height:980px; border:1px solid var(--line); border-radius:8px; display:block; background:var(--surface)}
+
+.tunneling-filtered {display:block; margin:0 0 3px; font-weight:600}

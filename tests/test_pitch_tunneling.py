@@ -272,11 +272,21 @@ def test_existing_global_filters_and_empty_sample(tunnel_client):
             == 4
         )
     html = tunnel_client.get("/savant-card").get_data(as_text=True)
+    # The legacy API remains supported, but its old table is replaced by the
+    # independently validated interactive tunneling section.
     assert 'id="tunneling-body"' not in html
-    assert 'id="tunneling-heading"' not in html
-    assert "Release Gap (in)" in html
-    assert "Late Separation (in)" in html
-    assert html.index('id="separation-heading"') < html.index('id="charts-heading"')
+    assert 'id="separation-heading"' not in html
+    assert "Release Gap (in)" not in html
+    assert "Late Separation (in)" not in html
+    assert html.count('id="tunneling-heading"') == 1
+    assert 'id="tunneling-summaries"' in html
+    assert 'id="tunneling-status"' in html
+    assert 'id="tunneling-launch"' in html
+    assert 'id="tunneling-viewer"' in html
+    assert 'allow="fullscreen" allowfullscreen hidden' in html
+    assert 'data-tunneling-url="/api/v1/pitchers/0/tunneling"' in html
+    assert "/static/pitch-tunneling.js" in html
+    assert html.index('id="tunneling-heading"') < html.index('id="charts-heading"')
 
 
 def test_only_first_pitches_can_match_filters_without_tunneling_pairs(app, tunnel_client):
@@ -423,5 +433,5 @@ def test_transition_matrix_empty_and_dashboard_section(app, tunnel_client):
     assert "transition-description" not in html
     assert "transition-coverage" not in html
     assert "transition-footnote" not in html
-    assert html.index('id="separation-heading"') < html.index('id="transition-heading"')
+    assert html.index('id="tunneling-heading"') < html.index('id="transition-heading"')
     assert html.index('id="transition-heading"') < html.index('id="charts-heading"')
