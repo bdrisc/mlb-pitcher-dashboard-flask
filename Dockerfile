@@ -23,7 +23,12 @@ RUN python -c "from pathlib import Path; p = Path('scripts/docker-entrypoint.sh'
 # Only nonsecret identifiers are build args; token is an ephemeral secret mount.
 ARG TUNNELING_RELEASE_ASSET_URL=""
 ARG TUNNELING_RELEASE_ARCHIVE_SHA256=""
+ARG TUNNELING_PUBLIC_ENABLED="false"
 RUN --mount=type=secret,id=tunneling_release_token \
+    set -eu; \
+    case "$TUNNELING_PUBLIC_ENABLED" in \
+      true|1|yes|on) test -n "$TUNNELING_RELEASE_ASSET_URL"; test -n "$TUNNELING_RELEASE_ARCHIVE_SHA256";; \
+    esac; \
     if [ -n "$TUNNELING_RELEASE_ASSET_URL" ] || [ -n "$TUNNELING_RELEASE_ARCHIVE_SHA256" ]; then \
         python scripts/tunneling_release_archive.py fetch \
           --url "$TUNNELING_RELEASE_ASSET_URL" \
