@@ -345,3 +345,24 @@ def test_scoped_manifest_preserves_browser_startup_status(
         }
         assert view["files"] == manifest["files"]
     assert path.read_bytes() == raw
+
+
+def test_scoped_package_accepts_only_verified_cohort_line_ending_alias():
+    from app.services.tunneling_release_scope import COHORT_PATH
+    from app.services.tunneling_scoped_package import (
+        COHORT_CRLF_SHA,
+        COHORT_LF_SHA,
+        cohort_digest_matches,
+    )
+
+    raw = COHORT_PATH.read_bytes().replace(b"\r\n", b"\n")
+    lf = hashlib.sha256(raw).hexdigest()
+    crlf = hashlib.sha256(raw.replace(b"\n", b"\r\n")).hexdigest()
+    assert lf == COHORT_LF_SHA
+    assert crlf == COHORT_CRLF_SHA
+    assert cohort_digest_matches(crlf, crlf)
+    assert cohort_digest_matches(lf, crlf)
+    altered = hashlib.sha256(raw + b" ").hexdigest()
+    assert not cohort_digest_matches(altered, crlf)
+    assert not cohort_digest_matches(lf, "0" * 64)
+    assert not cohort_digest_matches(crlf, lf)
