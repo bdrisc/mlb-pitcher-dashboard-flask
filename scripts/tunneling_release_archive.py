@@ -213,7 +213,9 @@ def failure_report(exc):
     result = {
         "status": "FAIL",
         "error_type": type(exc).__name__,
-        "error": str(exc) if isinstance(exc, ValueError) else "Archive or download operation failed",
+        "error": str(exc)
+        if isinstance(exc, ValueError)
+        else "Archive or download operation failed",
     }
     if isinstance(exc, HTTPError):
         host = urlsplit(exc.geturl()).hostname
