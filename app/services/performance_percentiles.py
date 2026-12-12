@@ -247,11 +247,9 @@ def _split_percentiles(pitcher_id, filters, row, metrics, scope):
     try:
         payload = _load_splits(path, path.stat().st_mtime_ns)
         full_path = reference_path(filters.season)
-        if (
-            payload["season"] != filters.season
-            or payload["full_reference_sha256"]
-            != _reference_digest(full_path, full_path.stat().st_mtime_ns)
-        ):
+        if payload["season"] != filters.season or payload[
+            "full_reference_sha256"
+        ] != _reference_digest(full_path, full_path.stat().st_mtime_ns):
             return {}
         data = payload["scopes"][scope]
         entry = data["qualified"].get(str(pitcher_id))
