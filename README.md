@@ -112,43 +112,7 @@ mlb-pitch-intelligence-flask/
 └── wsgi.py
 ```
 
-## Windows setup
-
-From PowerShell in the project folder:
-
-```powershell
-py -3.10 -m venv .venv
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
-Copy-Item .env.example .env
-```
-
-Create a PostgreSQL database named `mlb_pitch_intelligence`. You can use pgAdmin or:
-
-```powershell
-createdb -U postgres mlb_pitch_intelligence
-```
-
-Open `.env` and replace `replace-with-your-password` in `DATABASE_URL` with your PostgreSQL
-password. Then build the four database tables from the included migration:
-
-```powershell
-flask --app wsgi db upgrade
-```
-
-Start the browser application:
-
-```powershell
-flask --app wsgi run --debug --port 8080
-```
-
-Open `http://127.0.0.1:8080`. After ingesting data, the Savant Card is available at
-`http://127.0.0.1:8080/savant-card`.
-
-The included CSV is an explicitly fictional Statcast-shaped sample that makes the project
-runnable before a real MLB export is added. Set `PITCH_DATA_PATH` in `.env` to use another CSV.
+The bundled CSV is an explicitly fictional Statcast-shaped sample for development and testing.
 
 ## Ingest an MLB Statcast export
 
@@ -182,133 +146,11 @@ flask --app wsgi statcast ingest data\sample_statcast.csv
 
 The sample creates fictional pitcher MLB ID `999001` for local API testing.
 
-## Download the complete 2026 season locally
+## Full-season data coverage
 
-The local Flask app uses the PostgreSQL connection in your local `.env`; it does not use the
-Render database. Install the optional data-acquisition dependency in the activated virtual
-environment:
+The separate local PostgreSQL database supports multiple seasons, including the complete 2025 and 2026 regular seasons. The season importer uses resumable five-day Statcast chunks, cached source data and idempotent pitch-ID upserts; adding another season does not replace existing seasons. The pitcher directory and team filter expose only seasons present for the selected pitcher/team combination. The public dashboard uses a separately loaded database.
 
-```powershell
-python -m pip install -r requirements-data.txt
-```
-
-Download every completed 2026 regular-season date through September 14 and ingest each cached
-chunk into local PostgreSQL:
-
-```powershell
-flask --app wsgi statcast fetch-season 2026 --through 2026-09-14
-```
-
-The command requests five calendar days at a time, excludes spring-training and incomplete
-records, caches usable rows under `data/cache/statcast/2026/`, and commits each chunk through the
-existing idempotent ingestion service. The cache directory is excluded from Git. If a request
-fails, rerun the same command: completed chunks are reused and the database upserts prevent
-duplicates.
-
-After the real-season load completes successfully, remove only the bundled fictional records:
-
-```powershell
-flask --app wsgi statcast remove-fictional-sample
-```
-
-This command targets the sample's reserved game and player IDs. It does not delete real MLB
-pitches or clear the ingestion audit history.
-
-To extend the local database after additional games are played, use a later completed date or
-omit `--through` to use yesterday:
-
-```powershell
-flask --app wsgi statcast fetch-season 2026
-```
-
-To update only the deployed pitcher cohort, redownload a small overlapping window and upsert it:
-
-```powershell
-flask --app wsgi statcast sync-recent --lookback-days 4
-```
-
-The overlap captures delayed Statcast corrections without creating duplicates. If the database is
-more than four days behind, the command starts from its latest stored game date and catches up in
-seven-day chunks. It keeps the public cohort stable by discarding pitches from pitchers who are
-not already represented in PostgreSQL.
-
-Useful alternatives:
-
-```powershell
-# Download and cache without changing PostgreSQL
-flask --app wsgi statcast fetch-season 2026 --download-only
-
-# Replace existing cache files with fresh Baseball Savant responses
-flask --app wsgi statcast fetch-season 2026 --force-download
-```
-
-## Add the full 2025 season to your LOCAL dashboard (preserve 2026)
-
-The dashboard already supports multiple years in one PostgreSQL database. The
-`fetch-season` importer uses date-stamped, resumable five-day Statcast chunks
-and idempotent pitch-ID upserts: **importing 2025 does not replace 2026**. The
-directory now exposes only seasons actually present for each pitcher, with
-team-specific seasons in the selector.
-
-**Local-only safety check:** open your *local* `.env` and confirm
-`DATABASE_URL` connects to your own PostgreSQL server/database (for example
-`postgresql+psycopg://...@localhost:5432/mlb_pitch_intelligence`), **not**
-Render's production database. Do not paste credentials into GitHub or chat.
-Use your existing local Python venv and run commands from the repository root:
-
-```powershell
-git pull origin main
-python -m pip install -r requirements-data.txt
-python -m flask --app wsgi db upgrade
-python -m flask --app wsgi statcast fetch-season 2025
-```
-
-This requests the completed **2025 regular season**, March 15–November 15
-download bounds with `game_type=R` retained, and stores cached files under
-`data/cache/statcast/2025/`. It may download hundreds of date chunks and
-a large number of pitches. **If interrupted, rerun the exact same command**
-to reuse completed cached chunks and upsert existing pitch IDs. Never delete
-the 2026 data or switch `STATCAST_SEED_PATH` to a 2025-only file.
-
-Optional, source-backed refreshes for better coverage of 2025 statistics
-can be done **locally after the base acquisition**; some may require
-a working network connection and/or complete corresponding source files:
-
-```powershell
-python -m flask --app wsgi statcast backfill-woba --season 2025
-python -m flask --app wsgi statcast refresh-run-values --season 2025
-python -m flask --app wsgi statcast backfill-barrels --season 2025
-python -m flask --app wsgi statcast backfill-spin-axis --season 2025
-python -m flask --app wsgi statcast backfill-xslg --season 2025
-python -m flask --app wsgi statcast backfill-approach-angles --season 2025
-```
-
-The existing VAAAdj/HAAAA reference models use frozen 2025 MLB reference
-data; if those reference inputs are configured locally, you can also run
-`backfill-vaa-adj --season 2025` and `backfill-haaaa --season 2025`.
-FanGraphs grades, FIP/xFIP/SIERA and published Savant xERA/active-spin
-references use separate **source imports**: the 2025 pitch acquisition
-does not fabricate those published metrics. Check their data-availability
-notes before relying on comparisons.
-
-Validate both years against the **local** database (e.g., in a local
-PostgreSQL SQL client; no password or connection string needs sharing):
-
-```sql
-SELECT g.season, COUNT(*) AS pitches, COUNT(DISTINCT p.pitcher_id) AS pitchers
-FROM pitches AS p
-JOIN games AS g ON g.game_pk = p.game_pk
-WHERE g.season IN (2025, 2026)
-GROUP BY g.season
-ORDER BY g.season;
-```
-
-After starting/restarting the local Flask application, select **2025**,
-**2026**, or **All Seasons** for a pitcher with data in those years. The
-new Team filter narrows the pitcher directory first and then offers only
-seasons with that pitcher/team combination. **The public dashboard remains
-on its separately loaded database**: do not build/deploy a 2025 public
-production sample or run these import commands against production.
+The acquisition pipeline excludes spring-training and incomplete records and preserves existing real MLB records and ingestion audit history when removing fictional samples. Targeted source-backed backfills cover wOBA, run values, barrels, spin axis, xSLG and approach angles. VAAAdj/HAAAA use frozen 2025 MLB reference models; published FanGraphs grades, FIP/xFIP/SIERA and Savant xERA/active-spin references use separate source imports. The public cohort remains distinct from the full-league database.
 
 ## Build the public top-50-pitcher dataset
 
@@ -896,11 +738,11 @@ rate has no valid denominator. Avg Exit Velocity, Hard-Hit%, and `xwoba_on_conta
 tracked balls in play; foul-ball exit readings and pitch-level plate-appearance estimates are
 excluded.
 
-After ingesting the fictional sample, open:
+Example fictional-sample API routes:
 
 ```text
-http://127.0.0.1:8080/api/v1/pitchers/999001/profile?season=2026
-http://127.0.0.1:8080/api/v1/pitchers/999001/charts?season=2026
+/api/v1/pitchers/999001/profile?season=2026
+/api/v1/pitchers/999001/charts?season=2026
 ```
 
 The pitch summary and movement chart use the same validated filters:
@@ -949,28 +791,6 @@ The suite covers route behavior, filter validation, Statcast ingestion, pitcher-
 chart aggregations, production configuration, security headers, and the deployment manifests.
 The GitHub Actions workflow runs these checks against PostgreSQL 17 on Python 3.10 and 3.12,
 smoke-tests the migrated API, and builds the Docker image before a pull request can be merged.
-
-## Run the complete stack with Docker
-
-Install and start Docker Desktop, then run this from the repository root:
-
-```powershell
-docker compose up --build
-```
-
-Compose starts PostgreSQL 17, waits for it to become healthy, applies the database migrations,
-loads the fictional sample data idempotently, and serves the Flask app through Gunicorn at
-`http://127.0.0.1:8080`. The API health check is available at
-`http://127.0.0.1:8080/api/v1/ready`.
-
-Press `Ctrl+C` to stop the foreground process, then remove the stopped containers:
-
-```powershell
-docker compose down
-```
-
-The named PostgreSQL volume preserves the database between runs. Only use
-`docker compose down -v` when you intentionally want to erase that local Docker database.
 
 ## Deploy on Render
 
@@ -1108,14 +928,7 @@ on October 17, 2026 UTC (October 16 Eastern): 868 pitchers, minimum innings zero
 It stores only IDs, season and published Stuff+, Location+ and Pitching+ grades. It is not a fitted model.
 Source methodology: [FanGraphs primer](https://library.fangraphs.com/pitching/stuff-location-and-pitching-primer/).
 
-### Local update
-
-After pulling the repository, rebuild the local Docker app:
-
-```bash
-git pull origin main
-docker compose up -d --build
-```
+### Reference acquisition
 
 Startup applies migrations, seeds the snapshot if a season lacks the complete model metrics,
 and attempts a live refresh. The same startup steps run on Render. The existing
@@ -1172,15 +985,6 @@ pitch types for Aaron Nola; see [validation](docs/rv100-validation.md).
 Source pitch classifications are retained. A historical database snapshot may
 differ from a subsequently revised Savant export or a full-season leaderboard.
 
-For the full local PostgreSQL app, stop Flask with Ctrl+C, then run:
-
-```powershell
-git pull origin main
-.\.venv\Scripts\Activate.ps1
-python -m flask --app wsgi statcast refresh-run-values --season 2026
-python -m flask --app wsgi run --debug --port 8080
-```
-
 The refresh updates only run values on pitches already in the local database.
 It verifies each pitcher-season CSV against Savant's explicit context-neutral
 aggregate before writing, and preserves the previous values on failure. It does
@@ -1189,9 +993,6 @@ refresh downloads data for each existing pitcher and can take several minutes.
 Use `--pitcher MLB_ID` to refresh one pitcher, or omit `--season` to refresh all
 stored seasons. The public Docker app performs this refresh in background
 maintenance on startup; `SYNC_RUN_VALUE_ON_STARTUP=0` disables it.
-
-Open `http://127.0.0.1:8080/savant-card`. No new migration is needed. The local
-commands use the existing `.env` connection to the full PostgreSQL database.
 
 
 ### Overall wOBA
@@ -1205,16 +1006,6 @@ bunts contribute neither weight nor an eligible appearance. Filters restrict
 the calculation to the tracked pitch sample; it can differ from a Savant
 leaderboard using a different sample. A dash means no eligible appearances or
 some selected outcomes still need verification.
-
-For a native local installation, stop Flask and use the existing virtual
-environment and database:
-
-```powershell
-git pull origin main
-python -m flask --app wsgi db upgrade
-python -m flask --app wsgi statcast backfill-woba --season 2026
-python -m flask --app wsgi run --debug --port 8080
-```
 
 The backfill updates only the two actual wOBA fields on existing pitches and
 can be resumed by repeating the command. Omit `--season` to process all stored
@@ -1269,17 +1060,6 @@ positive HAA points toward the catcher's right. Hover a cell for tracking
 coverage. Missing fits display as `—`. These are raw angles, without location
 or handedness normalization. See [the calculation and validation](docs/approach-angle-validation.md).
 
-For the existing native Windows app, stop Flask, activate your usual virtual
-environment and run against your existing full PostgreSQL database:
-
-```powershell
-git pull origin main
-.\.venv\Scripts\Activate.ps1
-python -m flask --app wsgi db upgrade
-python -m flask --app wsgi statcast backfill-approach-angles --season 2026
-python -m flask --app wsgi run --debug --port 8080
-```
-
 Backfill fetches trajectory data for your stored pitchers and updates only
 existing trajectory/angle fields. It preserves the full local pitcher cohort
 and all other metrics. It can take several minutes for a full season; rerun
@@ -1300,16 +1080,6 @@ throwing hand from release side and front-plane horizontal location. The
 frozen reference is trained on 2025 MLB data and evaluated on 2026. Both
 installations use the same coefficients. See [method and validation](docs/haaaa.md).
 
-In your usual activated virtual environment, stop the native Flask app and run:
-
-```powershell
-git pull origin main
-python -m flask --app wsgi db upgrade
-python -m flask --app wsgi statcast backfill-approach-angles --season 2026
-python -m flask --app wsgi statcast backfill-haaaa --season 2026
-python -m flask --app wsgi run --debug --port 8080
-```
-
 The raw-angle command skips already processed pitches. HAAAA scoring runs
 locally from the stored trajectories and frozen reference, preserving your
 full pitcher database. No league training download is required locally.
@@ -1329,14 +1099,7 @@ All global filters apply. Choose All pitch types to compare a full arsenal;
 a one-type sample has no pair to compare. Larger gaps are descriptive, not a
 universal quality grade. See [formulas, samples and repository context](docs/pitch-separation.md).
 
-This update uses existing database fields and needs no new migration,
-backfill or data download. In the activated native Flask environment, stop
-the server, pull and restart:
-
-```powershell
-git pull origin main
-python -m flask --app wsgi run --debug --port 8080
-```
+This update uses existing database fields and needs no new migration, backfill or data download.
 
 
 ### Swinging-strike rate (SwStr%)
@@ -1365,16 +1128,6 @@ It retains release-height and velocity effects rather than adjusting them away.
 Both apps use the same checked-in reference, validated separately on 2026 data.
 The main metric cards and existing raw VAA/HAA/HAAAA are unchanged.
 
-For an existing native local installation, stop Flask and run in the activated
-virtual environment against the existing full database:
-
-```powershell
-git pull origin main
-python -m flask --app wsgi db upgrade
-python -m flask --app wsgi statcast backfill-vaa-adj --season 2026
-python -m flask --app wsgi run --debug --port 8080
-```
-
 This scoring step does not download pitches or replace the local database.
 It requires the raw trajectory/VAA backfill from the earlier approach-angle
 update. If that has not been run, run
@@ -1397,10 +1150,7 @@ to the second pitch of each sequence. Hover values for measurement-specific
 sample counts. Missing tracking or unobserved combinations display a dash.
 These columns replace the separate Pitch tunneling section.
 
-Both apps use their existing databases with no additional migration, data
-import or model training. For local, stop Flask, run `git pull origin main`,
-then restart with `python -m flask --app wsgi run --debug --port 8080` in the
-activated virtual environment. [Method and validation](docs/pitch-tunneling.md).
+Both apps use their existing databases with no additional migration, data import or model training. [Method and validation](docs/pitch-tunneling.md).
 
 ### Putaway rate
 
@@ -1421,8 +1171,7 @@ value to see the strikeout and two-strike pitch counts.
 The profile API exposes `putaway_pct`, `putaway_strikeout_count` and
 `putaway_pitch_count` in overall, arsenal and platoon summaries. Both apps
 calculate from existing records. No migration, data download or backfill is
-needed. Update local with `git pull origin main` and restart Flask in the
-existing virtual environment against the existing database.
+needed.
 
 ### Count presets
 
@@ -1454,16 +1203,6 @@ backfill updates only these two fields on existing BBE: it never inserts pitches
 replaces the database, or recalculates existing metrics. It checks natural pitch
 identities and pitcher/season ownership. Failed downloads or incomplete sources
 preserve saved data; rerunning resumes only unfinished BBE.
-
-For an existing **native local** installation, stop Flask, activate the existing
-virtual environment, and run against the existing full database:
-
-```powershell
-git pull origin main
-python -m flask --app wsgi db upgrade
-python -m flask --app wsgi statcast backfill-barrels --season 2026
-python -m flask --app wsgi run --debug --port 8080
-```
 
 The command tries `data/cache/statcast/2026` and the bundled snapshot first,
 then downloads the remaining stored pitcher/date ranges from Savant. If your
@@ -1516,16 +1255,6 @@ estimate xSLG from xBA, xwOBA or actual slugging.
 New Statcast CSV ingestions save `estimated_slg_using_speedangle` automatically.
 Existing databases need a one-time, additive migration and a source-file backfill
 because this column was not previously stored.
-
-**For the native local full-league dashboard (not Docker):**
-
-```powershell
-git pull origin main
-.\.venv\Scripts\Activate.ps1
-python -m flask --app wsgi db upgrade
-python -m flask --app wsgi statcast backfill-xslg --season 2026
-python -m flask --app wsgi run --debug --port 8080
-```
 
 The backfill reads `data/cache/statcast/2026/` (your existing local season
 downloads) and `data/production_statcast_2026.csv.gz` if present. To target
@@ -1586,17 +1315,7 @@ the Statcast-based performance metrics. These published source metrics are
 season references, **not** recalculated for those filters, as with Stuff+.
 They are never used as per-pitch-type rates in the arsenal.
 
-### Update native full-league local Flask dashboard (not Docker)
-
-After pulling the merged change into the existing project:
-
-```powershell
-git pull origin main
-.\.venv\Scripts\Activate.ps1
-python -m flask --app wsgi db upgrade
-python -m flask --app wsgi published sync --season 2026
-python -m flask --app wsgi run --debug --port 8080
-```
+### Published reference synchronization
 
 `published sync` fetches four remote source tables (FanGraphs full season,
 FanGraphs vs LHH and vs RHH, Savant xERA), validates the publisher columns
@@ -1703,10 +1422,7 @@ if present, and otherwise uses the original full-league CSV export.
 For seasons without any verified reference, the new columns display
 `—` rather than silently using the public subset.
 
-No database migration, additional Statcast download or pitcher-data
-modification is required. A `git pull origin main` updates the local
-benchmark after the change is merged, and the production Docker image
-includes the same `.b85` snapshot for the hosted version.
+No database migration, additional Statcast download or pitcher-data modification is required. The production Docker image includes the same `.b85` snapshot for the hosted version.
 
 
 ### Arm Angle in Pitch Shape
