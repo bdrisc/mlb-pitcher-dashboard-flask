@@ -40,7 +40,7 @@ def official_bf(season):
 
 
 def export(season):
-    from sqlalchemy import select, text
+    from sqlalchemy import func, select, text
 
     from app.extensions import db
     from app.models import Game, Pitch, PublishedPitchingMetric
