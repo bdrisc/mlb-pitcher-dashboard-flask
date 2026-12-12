@@ -1,4 +1,5 @@
 import json
+from urllib.error import HTTPError
 from urllib.request import Request
 from zipfile import ZipFile
 
@@ -91,3 +92,30 @@ def test_download_redirect_strips_auth_and_rejects_untrusted_host():
     assert not redirect.has_header("Authorization")
     with pytest.raises(ValueError):
         handler.redirect_request(req, None, 302, "Found", {}, "https://example.invalid/archive")
+
+
+@pytest.mark.parametrize(
+    ("host", "stage", "status"),
+    [
+        ("api.github.com", "github_asset_api", 401),
+        ("api.github.com", "github_asset_api", 404),
+        ("release-assets.githubusercontent.com", "github_asset_storage", 403),
+        ("objects.githubusercontent.com", "github_asset_storage", 503),
+        ("untrusted.example", "unexpected_host", 403),
+    ],
+)
+def test_http_failure_report_is_redacted(host, stage, status):
+    error = HTTPError(
+        f"https://{host}/private-path?signature=never-print",
+        status,
+        "secret-message",
+        {"Authorization": "secret-header"},
+        None,
+    )
+    report = archive.failure_report(error)
+    assert report["http_status"] == status
+    assert report["download_stage"] == stage
+    assert report["status"] == "FAIL"
+    output = json.dumps(report)
+    for secret in ("signature", "never-print", "private-path", "secret-message", "secret-header"):
+        assert secret not in output

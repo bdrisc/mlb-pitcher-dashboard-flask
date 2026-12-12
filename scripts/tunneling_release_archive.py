@@ -11,6 +11,7 @@ import stat
 import tempfile
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
@@ -207,6 +208,28 @@ def fetch(url, token_file, expected, out):
         return verify_zip(archive, expected, out)
 
 
+def failure_report(exc):
+    # Never serialize the exception URL, response body, headers or credentials.
+    result = {
+        "status": "FAIL",
+        "error_type": type(exc).__name__,
+        "error": str(exc)
+        if isinstance(exc, ValueError)
+        else "Archive or download operation failed",
+    }
+    if isinstance(exc, HTTPError):
+        host = urlsplit(exc.geturl()).hostname
+        result["http_status"] = exc.code
+        result["download_stage"] = (
+            "github_asset_api"
+            if host == "api.github.com"
+            else "github_asset_storage"
+            if host in {"release-assets.githubusercontent.com", "objects.githubusercontent.com"}
+            else "unexpected_host"
+        )
+    return result
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="mode", required=True)
@@ -231,13 +254,6 @@ if __name__ == "__main__":
         else:
             result = fetch(a.url, a.token_file, a.sha256, a.out)
     except Exception as exc:
-        # Never include signed redirect URLs or authentication headers in logs.
-        result = {
-            "status": "FAIL",
-            "error_type": type(exc).__name__,
-            "error": str(exc)
-            if isinstance(exc, ValueError)
-            else "Archive or download operation failed",
-        }
+        result = failure_report(exc)
     print(json.dumps(result, indent=2))
     raise SystemExit(0 if result["status"] == "PASS" else 1)
