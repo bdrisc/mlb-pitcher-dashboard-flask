@@ -366,6 +366,18 @@ if (root) {
     document.querySelectorAll("[data-metric]").forEach((element) => {
       const key = element.dataset.metric;
       element.textContent = formatMetric(key, overall[key]);
+      const tile = element.closest(".compact-metric");
+      const caption = tile?.querySelector("[data-metric-percentile]");
+      if (caption) {
+        const rank = overall.percentiles?.[key];
+        const p = rank?.percentile;
+        const available = typeof p === "number" && Number.isFinite(p) && p >= 0 && p <= 100;
+        caption.hidden = !available;
+        caption.textContent = available ? formatRolePercentile(p) : "";
+        caption.title = available ? rank.bf + " BF (minimum " + rank.minimum_bf + "); " + rank.peer_count + " qualified MLB peers" : "";
+        tile.removeAttribute("data-percentile-band");
+        if (available) tile.dataset.percentileBand = p >= 90 ? "5" : p >= 75 ? "4" : p >= 60 ? "3" : p >= 40 ? "2" : p >= 25 ? "1" : "0";
+      }
       if (["fip", "xfip", "siera", "xera"].includes(key)) element.title = publishedTitle(key, overall);
       if (key === "woba_against") element.title = wobaTitle(overall);
       if (key === "xwoba_against") {

@@ -2436,3 +2436,13 @@ summary,
 #tunneling-viewer {width:100%; height:980px; border:1px solid var(--line); border-radius:8px; display:block; background:var(--surface)}
 
 .tunneling-filtered {display:block; margin:0 0 3px; font-weight:600}
+
+/* Full-season performance percentiles; keep the raw statistic prominent. */
+.dashboard-shell .compact-metric[data-percentile-band="0"] { background: #c5d9f4; }
+.dashboard-shell .compact-metric[data-percentile-band="1"] { background: #e4edf9; }
+.dashboard-shell .compact-metric[data-percentile-band="2"] { background: #f5f6f7; }
+.dashboard-shell .compact-metric[data-percentile-band="3"] { background: #fbe9e8; }
+.dashboard-shell .compact-metric[data-percentile-band="4"] { background: #f6d1d0; }
+.dashboard-shell .compact-metric[data-percentile-band="5"] { background: #efb0ae; }
+.dashboard-shell .compact-metric .metric-percentile { font-size: 0.65rem; font-weight: 700; color: #344252; }
+.dashboard-shell .metric-percentile[hidden] { display: none; }
