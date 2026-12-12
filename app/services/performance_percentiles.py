@@ -6,6 +6,8 @@ from functools import lru_cache
 from math import isfinite
 from pathlib import Path
 
+from app.services.filters import COUNT_GROUPS
+
 VERSION = 1
 MIN_PEERS = 20
 HIGH = frozenset(
@@ -18,6 +20,75 @@ LOW = frozenset(
     "avg_exit_velocity hard_hit_pct barrel_pct xwoba_on_contact fb_pct ld_pct".split()
 )
 METRICS = HIGH | LOW
+SPLIT_VERSION = 1
+SPLIT_MIN_BF = 30
+SPLIT_KEYS = (
+    tuple(f"batter_side:{hand}:{side}" for hand in ("L", "R") for side in ("L", "R"))
+    + tuple(f"count_group:{group}" for group in COUNT_GROUPS)
+    + ("home_away:home", "home_away:away")
+)
+PUBLISHED = frozenset(("fip", "xfip", "siera", "xera"))
+
+
+def split_threshold(team_games, numerator, denominator):
+    """Scale the rounded full-season BF minimum by the observed PA share."""
+    if not 0 < numerator <= denominator:
+        raise ValueError("Invalid split share")
+    return max(SPLIT_MIN_BF, (threshold(team_games) * numerator + denominator - 1) // denominator)
+
+
+def scope_key(filters, hand=None):
+    query = filters.to_dict()
+    if filters.season not in (2025, 2026):
+        return None
+    query.pop("season", None)
+    if not query:
+        return "overall"
+    if len(query) != 1:
+        return None
+    if len(filters.batter_sides) == 1 and hand in ("L", "R"):
+        return f"batter_side:{hand}:{filters.batter_sides[0]}"
+    if filters.count_group in COUNT_GROUPS:
+        return f"count_group:{filters.count_group}"
+    if filters.home_away in ("home", "away"):
+        return f"home_away:{filters.home_away}"
+    return None
+
+
+def split_reference_path(season):
+    return reference_path(season).with_name(f"league_performance_splits_{season}.json")
+
+
+def split_values(row, metrics, scope):
+    """Only compare metrics actually measured in the same split."""
+    values = raw_values(row, metrics)
+    if not scope.startswith("batter_side:"):
+        for key in PUBLISHED:
+            values.pop(key, None)
+    else:
+        values.pop("xera", None)
+    # Small conditional denominators can persist even in a qualified split.
+    denominators = {
+        "whiff_pct": row["swings"],
+        "zone_whiff_pct": row["zone_swings"],
+        "out_of_zone_whiff_pct": row["out_of_zone_swings"],
+        "putaway_pct": row["putaway_pitches"],
+        "chase_pct": row["out_of_zone"],
+        "avg_exit_velocity": row["batted_balls"],
+        "hard_hit_pct": row["batted_balls"],
+        "barrel_pct": row["barrel_bbe_count"],
+        "xwoba_on_contact": row["xwoba_scored_contact_pa"],
+        "xba": row["xba_scored_at_bats"],
+        "xslg": row["xslg_scored_at_bats"],
+        "xwoba_against": row["xwoba_scored_pa"],
+        "woba_against": row["woba_denominator"],
+    }
+    for key in ("gb_pct", "fb_pct", "ld_pct", "pu_pct"):
+        denominators[key] = sum(row[k + "_count"] or 0 for k in ("gb", "fb", "ld", "pu"))
+    for key, count in denominators.items():
+        if (count or 0) < MIN_PEERS:
+            values.pop(key, None)
+    return values
 
 
 def threshold(team_games):
@@ -126,9 +197,80 @@ def _load(path, mtime_ns):
     return payload
 
 
-def build_percentiles(pitcher_id, filters, row, metrics):
-    if filters.season not in (2025, 2026) or filters.to_dict() != {"season": filters.season}:
+@lru_cache(maxsize=8)
+def _load_splits(path, mtime_ns):
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if (
+        payload["version"] != SPLIT_VERSION
+        or payload["qualification"] != "scaled 1.05 BF/team game; minimum 30 completed PA"
+        or set(payload["scopes"]) != set(SPLIT_KEYS)
+        or payload["games"] < 2400
+        or payload["pitchers"] < 750
+        or payload["physical_pitches"] < 650000
+    ):
+        raise ValueError("Invalid split reference")
+    for scope, data in payload["scopes"].items():
+        numerator, denominator = data["split_pa"], data["base_pa"]
+        qualified = data["qualified"]
+        distributions = data["distributions"]
+        expected = METRICS - ({"xera"} if scope.startswith("batter_side:") else PUBLISHED)
+        if set(distributions) != expected or len(qualified) < MIN_PEERS:
+            raise ValueError("Incomplete split reference")
+        for entry in qualified.values():
+            if (
+                not 161 <= entry["team_games"] <= 162
+                or entry["bf"] < split_threshold(entry["team_games"], numerator, denominator)
+                or entry["pitch_rows"] <= 0
+            ):
+                raise ValueError("Invalid split qualification")
+        for peers in distributions.values():
+            if (
+                not isinstance(peers, list)
+                or len(peers) > len(qualified)
+                or peers != sorted(peers)
+                or not all(isinstance(v, (int, float)) and isfinite(v) for v in peers)
+            ):
+                raise ValueError("Invalid split distribution")
+    return payload
+
+
+def _split_percentiles(pitcher_id, filters, row, metrics, scope):
+    path = split_reference_path(filters.season)
+    try:
+        payload = _load_splits(path, path.stat().st_mtime_ns)
+        if payload["season"] != filters.season:
+            return {}
+        data = payload["scopes"][scope]
+        entry = data["qualified"].get(str(pitcher_id))
+        if (
+            not entry
+            or row["pitch_count"] != entry["pitch_rows"]
+            or row["regular_pitch_rows"] != entry["pitch_rows"]
+            or row["plate_appearances"] != entry["bf"]
+        ):
+            return {}
+        cutoff = split_threshold(entry["team_games"], data["split_pa"], data["base_pa"])
+        return {
+            key: {
+                "percentile": percentile(value, data["distributions"][key], key in HIGH),
+                "peer_count": len(data["distributions"][key]),
+                "bf": entry["bf"],
+                "minimum_bf": cutoff,
+                "scope": scope,
+            }
+            for key, value in split_values(row, metrics, scope).items()
+            if len(data["distributions"][key]) >= MIN_PEERS
+        }
+    except (OSError, ValueError, KeyError, TypeError):
         return {}
+
+
+def build_percentiles(pitcher_id, filters, row, metrics, hand=None):
+    scope = scope_key(filters, hand)
+    if scope is None:
+        return {}
+    if scope != "overall":
+        return _split_percentiles(pitcher_id, filters, row, metrics, scope)
     path = reference_path(filters.season)
     try:
         payload = _load(path, path.stat().st_mtime_ns)

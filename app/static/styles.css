@@ -2446,3 +2446,14 @@ summary,
 .dashboard-shell .compact-metric[data-percentile-band="5"] { background: #efb0ae; }
 .dashboard-shell .compact-metric .metric-percentile { font-size: 0.65rem; font-weight: 700; color: #344252; }
 .dashboard-shell .metric-percentile[hidden] { display: none; }
+
+/* Tighten only Performance Metrics, not other dashboard sections. */
+.dashboard-shell .overview-groups { row-gap: 9px; }
+.dashboard-shell .overview-group,
+.dashboard-shell .overview-results { padding-block: 8px; }
+.dashboard-shell .overview-groups h3 { margin-bottom: 7px; }
+.dashboard-shell .overview-results-grid,
+.dashboard-shell .overview-values { row-gap: 6px; }
+.dashboard-shell .overview-groups .compact-metric { padding-block: 5px; }
+.dashboard-shell .overview-groups .compact-metric dt { min-height: 1.35rem; }
+.dashboard-shell .overview-groups .compact-metric dd { gap: 1px; margin-top: 1px; }

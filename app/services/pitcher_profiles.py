@@ -959,7 +959,11 @@ def build_pitcher_profile(pitcher_id: int, filters: PitchFilters) -> dict[str, A
             **overall_metrics,
             **published[active_side],
             "percentiles": build_percentiles(
-                pitcher_id, filters, overview, {**overall_metrics, **published[active_side]}
+                pitcher_id,
+                filters,
+                overview,
+                {**overall_metrics, **published[active_side]},
+                player.throws,
             ),
             "stuff_plus": stuff["overall"],
             "location_plus": stuff["location_plus"],

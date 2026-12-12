@@ -362,10 +362,12 @@ if (root) {
     window.history.replaceState({}, "", nextUrl);
   }
 
-  function renderMetricCards(overall) {
+  function renderMetricCards(overall, query = {}) {
     document.querySelectorAll("[data-metric]").forEach((element) => {
       const key = element.dataset.metric;
-      element.textContent = formatMetric(key, overall[key]);
+      const publishedOutsideScope = ["fip", "xfip", "siera", "xera"].includes(key) &&
+        Boolean(query.count_group || query.home_away);
+      element.textContent = formatMetric(key, publishedOutsideScope ? null : overall[key]);
       const tile = element.closest(".compact-metric");
       const caption = tile?.querySelector("[data-metric-percentile]");
       if (caption) {
@@ -374,11 +376,22 @@ if (root) {
         const available = typeof p === "number" && Number.isFinite(p) && p >= 0 && p <= 100;
         caption.hidden = !available;
         caption.textContent = available ? formatRolePercentile(p) : "";
-        caption.title = available ? rank.bf + " BF (minimum " + rank.minimum_bf + "); " + rank.peer_count + " qualified MLB peers" : "";
+        const scope = rank?.scope?.split(":") || [];
+        const comparison = scope[0] === "batter_side"
+          ? scope[1] + "HP vs " + scope[2] + "HB"
+          : scope.length ? scope[1].replaceAll("_", " ") : "Full season";
+        caption.title = available ? comparison + "; " + rank.bf +
+          (scope.length ? " completed PA" : " BF") + " (minimum " + rank.minimum_bf +
+          "); " + rank.peer_count + " qualified MLB peers" : "";
         tile.removeAttribute("data-percentile-band");
-        if (available) tile.dataset.percentileBand = p >= 90 ? "5" : p >= 75 ? "4" : p >= 60 ? "3" : p >= 40 ? "2" : p >= 25 ? "1" : "0";
+        if (available) {
+          const shown = Math.round(p);
+          tile.dataset.percentileBand = shown >= 90 ? "5" : shown >= 75 ? "4" : shown >= 60 ? "3" : shown >= 40 ? "2" : shown >= 25 ? "1" : "0";
+        }
       }
-      if (["fip", "xfip", "siera", "xera"].includes(key)) element.title = publishedTitle(key, overall);
+      if (["fip", "xfip", "siera", "xera"].includes(key)) element.title = publishedOutsideScope
+        ? "Verified count-group or venue-specific published value unavailable."
+        : publishedTitle(key, overall);
       if (key === "woba_against") element.title = wobaTitle(overall);
       if (key === "xwoba_against") {
         element.title = (overall.xwoba_source === "savant"
@@ -1071,7 +1084,7 @@ if (root) {
     elements.samplePa.textContent = formatCount(sample.plate_appearances);
     elements.playerId.textContent = `MLB ID ${pitcher.mlb_id}`;
     elements.summary.textContent = `${formatCount(sample.pitches)} pitches across ${formatCount(sample.games)} ${sample.games === 1 ? "game" : "games"}`;
-    renderMetricCards(overall);
+    renderMetricCards(overall, profile.query);
     renderArsenal(profile.arsenal);
     renderPitchRoles(profile.pitch_roles, profile.arsenal);
     window.PitchTunneling?.render(profile);
