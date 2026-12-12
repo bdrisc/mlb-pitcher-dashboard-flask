@@ -182,7 +182,9 @@
           <dt>{{ label }}</dt>
           <dd>
             <strong data-metric="{{ key }}">—</strong>
-
+            {% if key not in ('stuff_plus', 'location_plus', 'pitching_plus') %}
+              <small class="metric-percentile" data-metric-percentile="{{ key }}" hidden></small>
+            {% endif %}
           </dd>
         {% endmacro %}
         {% macro metric(key, label, context='') %}

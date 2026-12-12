@@ -17,6 +17,7 @@ from app.services.expected_woba import FREE_PASS_EVENTS, STRIKEOUT_EVENTS, full_
 from app.services.fangraphs_stuff import profile_grades
 from app.services.filters import PitchFilters
 from app.services.movement_reference import movement_vs_average
+from app.services.performance_percentiles import build_percentiles
 from app.services.pitch_data import PITCH_NAME_MAP
 from app.services.pitch_pair_effectiveness import build_pitch_pair_effectiveness
 from app.services.pitch_roles import build_pitch_roles, role_values
@@ -957,6 +958,13 @@ def build_pitcher_profile(pitcher_id: int, filters: PitchFilters) -> dict[str, A
         "overall": {
             **overall_metrics,
             **published[active_side],
+            "percentiles": build_percentiles(
+                pitcher_id,
+                filters,
+                overview,
+                {**overall_metrics, **published[active_side]},
+                player.throws,
+            ),
             "stuff_plus": stuff["overall"],
             "location_plus": stuff["location_plus"],
             "pitching_plus": stuff["pitching_plus"],
