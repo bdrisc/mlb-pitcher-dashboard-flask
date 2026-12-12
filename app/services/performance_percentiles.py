@@ -272,6 +272,7 @@ def _split_percentiles(pitcher_id, filters, row, metrics, scope):
             }
             for key, value in split_values(row, metrics, scope).items()
             if len(data["distributions"][key]) >= MIN_PEERS
+            and data["distributions"][key][0] != data["distributions"][key][-1]
         }
     except (OSError, ValueError, KeyError, TypeError):
         return {}

@@ -73,7 +73,7 @@ def test_split_reference_checks_hand_scope_and_sample(monkeypatch, tmp_path):
         "qualified": {"1": entry},
         "split_pa": 50,
         "base_pa": 100,
-        "distributions": {"zone_pct": list(range(100))},
+        "distributions": {"zone_pct": list(range(100)), "walk_pct": [0.0] * 100},
     }
     payload = {
         "season": 2026,
@@ -81,13 +81,16 @@ def test_split_reference_checks_hand_scope_and_sample(monkeypatch, tmp_path):
         "scopes": {"batter_side:L:R": data},
     }
     monkeypatch.setattr(module, "_load_splits", lambda path, mtime: payload)
-    monkeypatch.setattr(module, "split_values", lambda row, metrics, scope: {"zone_pct": 80})
+    monkeypatch.setattr(
+        module, "split_values", lambda row, metrics, scope: {"zone_pct": 80, "walk_pct": 0}
+    )
     filters = PitchFilters(season=2026, batter_sides=("R",))
     row = {"pitch_count": 350, "regular_pitch_rows": 350, "plate_appearances": 90}
     ranks = build_percentiles(1, filters, row, {}, "L")
     assert ranks["zone_pct"]["percentile"] == 80.5
     assert ranks["zone_pct"]["minimum_bf"] == 86
     assert ranks["zone_pct"]["peer_mean"] == 49.5
+    assert "walk_pct" not in ranks
     assert build_percentiles(1, filters, row, {}, "R") == {}
     assert build_percentiles(1, filters, {**row, "plate_appearances": 89}, {}, "L") == {}
     assert build_percentiles(2, filters, row, {}, "L") == {}
