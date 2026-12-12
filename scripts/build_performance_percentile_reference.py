@@ -105,12 +105,16 @@ def export(season):
         for pid, club in teams.items()
         if bf[pid] >= threshold(max(team_games[t] for t in club))
     }
-    rows = db.session.execute(
-        select(Pitch.pitcher_id, *_metric_columns())
-        .join(Game, Game.game_pk == Pitch.game_pk)
-        .where(*base)
-        .group_by(Pitch.pitcher_id)
-    ).mappings().all()
+    rows = (
+        db.session.execute(
+            select(Pitch.pitcher_id, *_metric_columns())
+            .join(Game, Game.game_pk == Pitch.game_pk)
+            .where(*base)
+            .group_by(Pitch.pitcher_id)
+        )
+        .mappings()
+        .all()
+    )
     physical = sum(int(row["physical_pitch_count"]) for row in rows)
     if len(rows) < 750 or physical < 650000 or len(eligible) < 200:
         raise ValueError("Full MLB coverage required, not public top 100")

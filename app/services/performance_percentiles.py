@@ -25,8 +25,10 @@ def threshold(team_games):
 
 
 def reference_path(season):
-    return Path(__file__).resolve().parents[2] / "data" / (
-        f"league_performance_percentiles_{season}.json"
+    return (
+        Path(__file__).resolve().parents[2]
+        / "data"
+        / (f"league_performance_percentiles_{season}.json")
     )
 
 
@@ -56,9 +58,7 @@ def raw_values(row, metrics):
         "run_value_per_100": ratio(
             -float(row["run_value_against"] or 0), row["run_value_denominator"]
         ),
-        "expected_run_value_per_100": ratio(
-            row["xrv_paired_expected"], row["xrv_scored_pitches"]
-        ),
+        "expected_run_value_per_100": ratio(row["xrv_paired_expected"], row["xrv_scored_pitches"]),
         "whiff_pct": rate("whiffs", "swings"),
         "zone_whiff_pct": rate("zone_whiffs", "zone_swings"),
         "out_of_zone_whiff_pct": rate("out_of_zone_whiffs", "out_of_zone_swings"),
