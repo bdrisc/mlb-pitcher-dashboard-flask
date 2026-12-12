@@ -382,7 +382,8 @@ if (root) {
           : scope.length ? scope[1].replaceAll("_", " ") : "Full season";
         caption.title = available ? comparison + "; " + rank.bf +
           (scope.length ? " completed PA" : " BF") + " (minimum " + rank.minimum_bf +
-          "); " + rank.peer_count + " qualified MLB peers" : "";
+          "); " + rank.peer_count + " qualified MLB peers" +
+          (Number.isFinite(rank.peer_mean) ? "; peer mean " + formatMetric(key, rank.peer_mean) : "") : "";
         tile.removeAttribute("data-percentile-band");
         if (available) {
           const shown = Math.round(p);

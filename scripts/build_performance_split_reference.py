@@ -8,8 +8,6 @@ from collections import Counter, defaultdict
 from sqlalchemy import case, func, select, text
 
 
-
-
 def export(season):
     from app.extensions import db
     from app.models import Game, Pitch, Player, PublishedPitchingMetric
@@ -61,8 +59,9 @@ def export(season):
         teams[pid].add(team)
     schedule = {pid: max(team_games[t] for t in clubs) for pid, clubs in teams.items()}
     hands = dict(
-        db.session.execute(select(Player.mlb_id, Player.throws).where(Player.mlb_id.in_(teams)))
-        .all()
+        db.session.execute(
+            select(Player.mlb_id, Player.throws).where(Player.mlb_id.in_(teams))
+        ).all()
     )
     metrics = _metric_columns()
     pa_col = next(col for col in metrics if col.key == "plate_appearances")
@@ -78,6 +77,8 @@ def export(season):
         or sum(row.physical_pitch_count for row in full_rows) != full["physical_pitches"]
     ):
         raise ValueError("Full-league coverage differs from verified reference")
+    if any(hands.get(row.pitcher_id) not in ("L", "R") for row in full_rows):
+        raise ValueError("Unknown pitching handedness in full-season sample")
     total_pa = sum(row.plate_appearances for row in full_rows)
     hand_pa = Counter()
     for row in full_rows:
@@ -139,6 +140,8 @@ def export(season):
         }
 
     sides = grouped(Pitch.batter_side)
+    if sum(row["plate_appearances"] for row in sides) != total_pa:
+        raise ValueError("Batter side aggregation does not reconcile")
     for hand in ("L", "R"):
         for side in ("L", "R"):
             rows = [
@@ -153,6 +156,8 @@ def export(season):
         else_=None,
     ).label("venue")
     venue_rows = grouped(venue)
+    if sum(row["plate_appearances"] for row in venue_rows) != total_pa:
+        raise ValueError("Venue aggregation does not reconcile")
     for name in ("home", "away"):
         save_scope(
             f"home_away:{name}",

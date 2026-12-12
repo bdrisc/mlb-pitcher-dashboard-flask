@@ -1,10 +1,12 @@
 """Full-season performance percentiles against a shared MLB reference."""
 
+import hashlib
 import json
 from bisect import bisect_left, bisect_right
 from functools import lru_cache
 from math import isfinite
 from pathlib import Path
+from statistics import fmean
 
 from app.services.filters import COUNT_GROUPS
 
@@ -74,6 +76,7 @@ def split_values(row, metrics, scope):
         "out_of_zone_whiff_pct": row["out_of_zone_swings"],
         "putaway_pct": row["putaway_pitches"],
         "chase_pct": row["out_of_zone"],
+        "zone_pct": row["location_tracked"],
         "avg_exit_velocity": row["batted_balls"],
         "hard_hit_pct": row["batted_balls"],
         "barrel_pct": row["barrel_bbe_count"],
@@ -234,11 +237,21 @@ def _load_splits(path, mtime_ns):
     return payload
 
 
+@lru_cache(maxsize=8)
+def _reference_digest(path, mtime_ns):
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def _split_percentiles(pitcher_id, filters, row, metrics, scope):
     path = split_reference_path(filters.season)
     try:
         payload = _load_splits(path, path.stat().st_mtime_ns)
-        if payload["season"] != filters.season:
+        full_path = reference_path(filters.season)
+        if (
+            payload["season"] != filters.season
+            or payload["full_reference_sha256"]
+            != _reference_digest(full_path, full_path.stat().st_mtime_ns)
+        ):
             return {}
         data = payload["scopes"][scope]
         entry = data["qualified"].get(str(pitcher_id))
@@ -257,6 +270,7 @@ def _split_percentiles(pitcher_id, filters, row, metrics, scope):
                 "bf": entry["bf"],
                 "minimum_bf": cutoff,
                 "scope": scope,
+                "peer_mean": round(fmean(data["distributions"][key]), 6),
             }
             for key, value in split_values(row, metrics, scope).items()
             if len(data["distributions"][key]) >= MIN_PEERS
