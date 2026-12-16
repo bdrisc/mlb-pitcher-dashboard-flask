@@ -3,6 +3,8 @@
 {% block title %}Statistical Pitcher Report · MLB Pitcher Dashboard{% endblock %}
 {% block body_class %}savant-page{% endblock %}
 
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='report-section-nav.css') }}">{% endblock %}
+
 {% block content %}
   <main
     class="dashboard-shell"
@@ -667,4 +669,5 @@
   <script src="{{ url_for('static', filename='dashboard-sections.js') }}" defer></script>
   <script src="{{ url_for('static', filename='pitch-tunneling.js') }}" defer></script>
   <script src="{{ url_for('static', filename='savant-card.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='report-section-nav.js') }}" defer></script>
 {% endblock %}
