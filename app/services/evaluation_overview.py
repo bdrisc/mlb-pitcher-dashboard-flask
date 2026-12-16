@@ -9,6 +9,7 @@ from app.services.fangraphs_stuff import profile_grades
 from app.services.performance_percentiles import build_percentiles
 from app.services.pitcher_profiles import _metric_columns, _performance_metrics
 from app.services.published_pitching import published_references
+from app.services.overview_evidence import apply_history, record
 from app.services.overview_contract import card, compare_cards
 
 
@@ -38,9 +39,14 @@ def season_cards(pid, season):
     metrics.update(published)
     grades = profile_grades(pid, season)
     ranks = build_percentiles(pid, filters, row, metrics, player.throws)
+    evidence = record("pitcher", pid, season)
+    regular = row["regular_pitch_rows"] == row["pitch_count"]
     return [
-        # Official earned runs and innings are not reconstructible from these pitch rows.
-        card("era", "ERA", None, 2, "Official season ERA (source pending)"),
+        card(
+            "era", "ERA", evidence.get("era") if regular else None, 2,
+            "Official MLB Stats API season ERA",
+            qualified=regular and evidence.get("era_qualified") is True,
+        ),
         card("xera", "xERA", published.get("xera"), 2, "Baseball Savant published xERA",
              qualified="xera" in ranks),
         card("k_minus_bb_pct", "K-BB%", metrics.get("k_minus_bb_pct"), 1,
@@ -59,5 +65,6 @@ def build_overview(pid, season):
     if current is None:
         return None
     previous = season_cards(pid, season - 1) if season == 2026 else None
-    return {"player_id": pid, "season": season, "scope": "full_season",
-            "metrics": compare_cards(current, previous or [], season - 1)}
+    cards = compare_cards(current, previous or [], season - 1)
+    cards = apply_history(cards, record("pitcher", pid, season), "pitcher", season)
+    return {"player_id": pid, "season": season, "scope": "full_season", "metrics": cards}
