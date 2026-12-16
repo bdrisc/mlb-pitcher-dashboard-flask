@@ -47,8 +47,6 @@ def _read(path, digest, stamp, role, edition):
 def record(role, pid, year):
     path = os.getenv("T1_OVERVIEW_EVIDENCE_PATH")
     digest = os.getenv("T1_OVERVIEW_EVIDENCE_SHA256")
-    if not path or not digest:
-        return {}
     # Production and sealed public hitter snapshots must never consume private data.
     public = (
         current_app.config.get("APP_ENV") == "production"
@@ -57,6 +55,13 @@ def record(role, pid, year):
     )
     edition = "public" if public else "private"
     try:
+        if public and not path and not digest:
+            # Packaged release-only sidecar; private evidence remains opt-in.
+            bundled = Path(__file__).resolve().parents[1] / "tier1_public_overview.json"
+            path = str(bundled)
+            digest = bundled.with_suffix(".sha256").read_text(encoding="ascii").strip()
+        if not path or not digest:
+            return {}
         file = Path(path)
         rows = _read(str(file), digest, file.stat().st_mtime_ns, role, edition)
         row = rows.get(f"{year}:{pid}", {})
