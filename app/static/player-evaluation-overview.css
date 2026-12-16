@@ -11,3 +11,14 @@
   .player-evaluation-overview .player-overview-grid,
   .player-evaluation-overview[data-role="pitcher"] .player-overview-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+/* Findings reuse existing colors and keep the overview compact. */
+.player-findings { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+.player-findings-scope { color: var(--muted); font-size: .72rem; margin: 0 0 8px; }
+.player-findings-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.player-findings-grid h3 { color: var(--ink); font-size: .83rem; margin: 0 0 6px; }
+.finding-link { width: 100%; display: grid; gap: 3px; text-align: left; color: var(--ink); background: var(--surface); border: 0; border-bottom: 1px solid var(--line); padding: 7px 2px; cursor: pointer; }
+.finding-link strong { font-size: .78rem; }
+.finding-link small,.finding-empty { color: var(--muted); font-size: .7rem; }
+.finding-link:hover,.finding-link:focus-visible { color: var(--brand); background: var(--soft,var(--surface-soft)); }
+@media(max-width: 600px) { .player-findings-grid { grid-template-columns: 1fr; } }

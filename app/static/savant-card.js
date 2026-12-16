@@ -1047,6 +1047,8 @@ if (root) {
         const td = add(row, "td", "");
         const tile = document.createElement("div");
         tile.className = "role-tile";
+        tile.dataset.findingRole = r.metric;
+        tile.dataset.findingPitch = c.pitch_type;
         const p = c.percentile;
         if (p != null) tile.classList.add("role-p" + (p >= 90 ? 5 : p >= 75 ? 4 : p >= 60 ? 3 : p >= 40 ? 2 : p >= 25 ? 1 : 0));
         add(tile, "strong", mode === "pct" ? rankText(c) : rawText(r, c));
@@ -1094,6 +1096,7 @@ if (root) {
     renderPitchPairEffectiveness(profile.pitch_pair_effectiveness, pitcher.mlb_id);
     renderSplits(profile.platoon_splits);
     renderTtoSplits(profile.times_through_order_splits);
+    window.ReportFindings?.render(profile);
     setVisible(elements.content, true);
   }
 
@@ -1103,6 +1106,7 @@ if (root) {
     const controller = new AbortController();
     state.requestController = controller;
     clearMessages();
+    window.ReportFindings?.clear();
     window.PitchVideo?.clear();
     window.PitchTunneling?.clear();
     setVisible(elements.content, false);

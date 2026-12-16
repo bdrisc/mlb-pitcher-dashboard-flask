@@ -955,6 +955,17 @@ def build_pitcher_profile(pitcher_id: int, filters: PitchFilters) -> dict[str, A
         },
         "query": filters.to_dict(),
         "sample": _sample(overview),
+        "finding_sample_counts": {
+            key: _integer(overview, key)
+            for key in (
+                "plate_appearances",
+                "swings",
+                "out_of_zone",
+                "barrel_classified_count",
+                "batted_balls",
+                "xwoba_scored_pa",
+            )
+        },
         "overall": {
             **overall_metrics,
             **published[active_side],
