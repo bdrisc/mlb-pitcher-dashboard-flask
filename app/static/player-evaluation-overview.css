@@ -22,3 +22,9 @@
 .finding-link small,.finding-empty { color: var(--muted); font-size: .7rem; }
 .finding-link:hover,.finding-link:focus-visible { color: var(--brand); background: var(--soft,var(--surface-soft)); }
 @media(max-width: 600px) { .player-findings-grid { grid-template-columns: 1fr; } }
+
+/* T1-05: align only the new heading; keep original report headings unchanged. */
+.dashboard-shell #player-evaluation-overview > .section-heading {display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.dashboard-shell #player-evaluation-overview > .section-heading > :first-child {text-align:left}
+.dashboard-shell #player-evaluation-overview > .section-heading > :last-child:not(:first-child) {text-align:left}
+@media(max-width:720px){.dashboard-shell #player-evaluation-overview > .section-heading{flex-direction:column;align-items:flex-start}.dashboard-shell #player-evaluation-overview > .section-heading > :last-child:not(:first-child){align-self:flex-start}}

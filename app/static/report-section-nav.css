@@ -36,3 +36,6 @@
   .report-section-select { display: flex; align-items: center; gap: 8px; font-size: .75rem; font-weight: 700; color: var(--muted); }
   .report-section-select select { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 6px; }
 }
+
+/* T1-05: show every desktop section label rather than clip the trailing label. */
+@media(min-width:721px){#savant-app .report-section-links{flex-wrap:wrap;overflow-x:visible}}
