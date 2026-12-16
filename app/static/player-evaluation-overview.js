@@ -25,6 +25,52 @@
     if (text !== undefined) node.textContent = text;
     return node;
   }
+
+  let reportContext = null, history = {};
+  const detailKeys = role === "hitter" ? {
+    woba_fg_weights:["traditional","ratio"],bb_pct:["traditional","fraction"],
+    chase_pct:["discipline","fraction"],whiff_pct:["discipline","fraction"],
+    z_contact_pct:["discipline","fraction"],barrel_pct:["contact_quality","fraction"],
+    hard_hit_pct:["contact_quality","fraction"],xwoba:["expected","ratio"]
+  } : {k_minus_bb_pct:["","percent"],walk_pct:["","percent"],whiff_pct:["","percent"],
+    hard_hit_pct:["","percent"],barrel_pct:["","percent"],xera:["","decimal"],xwoba_against:["","ratio"]};
+  function syncHistory() {
+    document.querySelectorAll(".performance-prior").forEach(e=>e.remove());
+    const d=reportContext;
+    if (!d || !currentKey) return;
+    const year=role==="hitter"?d.season:d.query?.season;
+    const pid=role==="hitter"?d.player?.mlbam_id:d.pitcher?.mlb_id;
+    const full=role==="hitter"?d.is_full_season===true:Object.keys(d.query||{}).length===1;
+    if(!full||year!==2026||currentKey!==pid+":"+year)return;
+    const pitches=role==="hitter"?d.stats?.counts?.pitches:d.sample?.pitches;
+    const ranks=role==="hitter"?d.percentiles:d.overall?.percentiles;
+    for(const [key,pair] of Object.entries(history)){
+      const spec=detailKeys[key],r=ranks?.[key];
+      if(!spec||pair?.season!==2025||pair.pitch_rows!==pitches||!valid(pair.current)||!valid(pair.previous)||
+         !valid(r?.percentile)||!valid(r?.peer_count)||r.peer_count<20)continue;
+      const m=role==="hitter"?d.stats?.[spec[0]]?.[key]:null;
+      const value=role==="hitter"?m?.value:d.overall?.[key];
+      const source=role==="hitter"?(m?.source||"hitter_analysis"):
+        key==="xera"?"savant":key==="xwoba_against"?d.overall?.xwoba_source:"pitcher_profile";
+      if(!valid(value)||Math.abs(value-pair.current)>1e-9||source!==pair.source||
+         (role==="hitter"&&m?.status!=="ok"))continue;
+      const selector=role==="hitter"?"[data-finding-metric]":"[data-metric]";
+      const target=Array.from(document.querySelectorAll(selector)).find(e=>
+        (role==="hitter"?e.dataset.findingMetric:e.dataset.metric)===key);
+      const tile=role==="hitter"?target:target?.closest(".compact-metric");
+      if(!tile)continue;
+      const kind=spec[1], pct=kind==="fraction"||kind==="percent", scale=kind==="fraction"?100:1;
+      const digits=pct?1:kind==="decimal"?2:3;
+      const delta=(pair.current-pair.previous)*scale;
+      const raw=(pair.previous*scale).toFixed(digits),old=kind==="ratio"?raw.replace(/^0\./,"."):raw;
+      const rounded=Number(delta.toFixed(digits)),sign=rounded>0?"+":rounded<0?"−":"";
+      const change=Math.abs(rounded).toFixed(digits);
+      const line=element("span","performance-prior","2025: "+old+(pct?"%":"")+" ("+sign+change+(pct?" pp":"")+")");
+      line.title="Qualified full-season comparison; same player, metric definition and source";
+      tile.append(line);
+    }
+  }
+
   function render(rows, season, message) {
     grid.replaceChildren();
     status.textContent = message || season + " · Full Season";
@@ -50,12 +96,15 @@
       }
       grid.append(tile);
     }
+    syncHistory();
   }
-  async function load(playerId, season) {
+  async function load(playerId, season, context) {
     const id = Number(playerId), year = Number(season);
     const supported = Number.isSafeInteger(id) && id > 0 && [2025, 2026].includes(year);
     const key = supported ? id + ":" + year : "";
-    if (key && currentKey === key) return;
+    reportContext = context || null;
+    if (key && currentKey === key) {syncHistory();return;}
+    history = {};
     currentKey = key;
     generation += 1;
     const now = generation;
@@ -66,7 +115,9 @@
       return;
     }
     if (cache.has(key)) {
-      render(cache.get(key), year);
+      const cached=cache.get(key);
+      history=cached.performance_history||{};
+      render(cached.metrics, year);
       return;
     }
     render([], year, year + " · Loading season overview…");
@@ -81,7 +132,8 @@
       if (data.player_id !== id || data.season !== year || data.scope !== "full_season" || !Array.isArray(data.metrics))
         throw new Error("Unexpected overview response");
       if (cache.size >= 30) cache.delete(cache.keys().next().value);
-      cache.set(key, data.metrics);
+      cache.set(key, data);
+      history=data.performance_history||{};
       render(data.metrics, year);
     } catch (error) {
       if (generation !== now || error.name === "AbortError") return;
@@ -91,6 +143,6 @@
   }
   window.PlayerEvaluationOverview = {load};
   if (role === "hitter") window.addEventListener("hitter:profile-ready", event => {
-    load(event.detail?.mlbamId, event.detail?.season);
+    load(event.detail?.mlbamId, event.detail?.season, event.detail?.reportData);
   });
 })();

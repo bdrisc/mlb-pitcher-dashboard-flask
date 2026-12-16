@@ -171,7 +171,7 @@
         const btn=document.createElement("button");btn.type="button";btn.className="finding-link";
         const label=document.createElement("strong");label.textContent=c.label;
         const details=document.createElement("small");
-        details.textContent=format(c)+" · "+Math.round(c.percentile)+"th favorable percentile · "+c.sample.toLocaleString("en-US")+" "+c.unit;
+        details.textContent=format(c)+" · "+c.percentile.toFixed(1)+" favorable percentile · "+c.sample.toLocaleString("en-US")+" "+c.unit;
         btn.append(label,details);
         btn.title=c.bucket?"Focus report on this pitch family; click its table row again to restore the previous sample.":"View supporting statistic without changing report filters.";
         btn.addEventListener("click",()=>{

@@ -21,3 +21,19 @@ def test_evidence_never_uses_wrong_year_or_unsupported_models():
     assert "previous" not in apply_history([row], evidence, "hitter", 2026)[0]
     row = card("era", "ERA", 2.5, 2, "Official MLB Stats API season ERA", qualified=True)
     assert "previous" not in apply_history([row], {}, "pitcher", 2025)[0]
+
+
+def test_detail_history_requires_certified_scope_and_sample():
+    from app.services.overview_evidence import performance_history
+
+    evidence = {"pitch_rows": 1000, "comparisons": {
+        "whiff_pct": {"current": 25.1, "previous": 27.2, "source": "pitcher_profile"},
+        "stuff_plus": {"current": 110, "previous": 100, "source": "fangraphs"},
+        "barrel_pct": {"current": 4, "previous": 5, "source": "wrong"},
+    }}
+    result = performance_history(evidence, "pitcher", 2026)
+    assert set(result) == {"whiff_pct"}
+    assert result["whiff_pct"]["pitch_rows"] == 1000
+    assert result["whiff_pct"]["season"] == 2025
+    assert performance_history(evidence, "pitcher", 2025) == {}
+    assert performance_history({**evidence, "pitch_rows": None}, "pitcher", 2026) == {}

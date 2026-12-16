@@ -9,7 +9,7 @@ from app.services.fangraphs_stuff import profile_grades
 from app.services.performance_percentiles import build_percentiles
 from app.services.pitcher_profiles import _metric_columns, _performance_metrics
 from app.services.published_pitching import published_references
-from app.services.overview_evidence import apply_history, record
+from app.services.overview_evidence import apply_history, performance_history, record
 from app.services.overview_contract import card, compare_cards
 
 
@@ -66,5 +66,7 @@ def build_overview(pid, season):
         return None
     previous = season_cards(pid, season - 1) if season == 2026 else None
     cards = compare_cards(current, previous or [], season - 1)
-    cards = apply_history(cards, record("pitcher", pid, season), "pitcher", season)
-    return {"player_id": pid, "season": season, "scope": "full_season", "metrics": cards}
+    evidence = record("pitcher", pid, season)
+    cards = apply_history(cards, evidence, "pitcher", season)
+    return {"player_id": pid, "season": season, "scope": "full_season", "metrics": cards,
+            "performance_history": performance_history(evidence, "pitcher", season)}

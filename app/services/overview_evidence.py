@@ -95,3 +95,36 @@ def apply_history(cards, evidence, role, year):
             "change": round(row["value"] - entry["previous"], row["digits"]),
         }
     return cards
+
+# Explicitly supported, independently qualified season comparison cells.
+DETAIL_SOURCES = {
+    "hitter": {
+        **dict.fromkeys(("woba_fg_weights", "bb_pct", "chase_pct", "whiff_pct",
+                         "z_contact_pct", "barrel_pct", "hard_hit_pct"), "hitter_analysis"),
+        "xwoba": "published_baseball_savant",
+    },
+    "pitcher": {
+        **dict.fromkeys(("k_minus_bb_pct", "walk_pct", "whiff_pct",
+                         "hard_hit_pct", "barrel_pct"), "pitcher_profile"),
+        "xera": "savant",
+        "xwoba_against": "savant",
+    },
+}
+
+
+def performance_history(evidence, role, year):
+    """Return only certified display pairs; clients reconcile applied sample and value."""
+    if year != 2026:
+        return {}
+    pairs = evidence.get("comparisons", {})
+    pitches = evidence.get("pitch_rows")
+    if not isinstance(pairs, dict) or type(pitches) is not int or pitches <= 0:
+        return {}
+    result = {}
+    for key, source in DETAIL_SOURCES[role].items():
+        pair = pairs.get(key)
+        if (isinstance(pair, dict) and pair.get("source") == source
+                and finite(pair.get("current")) and finite(pair.get("previous"))):
+            result[key] = {"current": pair["current"], "previous": pair["previous"],
+                           "source": source, "season": 2025, "pitch_rows": pitches}
+    return result
