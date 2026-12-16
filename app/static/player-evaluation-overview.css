@@ -50,3 +50,8 @@
  .player-evaluation-overview[data-role="hitter"] .player-overview-grid{grid-template-columns:repeat(8,minmax(0,1fr))}
  .player-evaluation-overview[data-role="pitcher"] .player-overview-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
+
+/* T1 final alignment: overview cards only. */
+.player-evaluation-overview .player-overview-metric { text-align: center; }
+.player-evaluation-overview .player-overview-metric .player-overview-line { justify-content: center; }
+.player-evaluation-overview .player-overview-metric .player-overview-prior { text-align: center; }
