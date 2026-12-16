@@ -98,7 +98,7 @@
     offset();
     activate(entry);
     entry.section.scrollIntoView({block: "start"});
-    entry.heading.setAttribute("tabindex", "-1");
+    if (!entry.heading.hasAttribute("tabindex")) entry.heading.setAttribute("tabindex", "-1");
     entry.heading.focus({preventScroll: true});
   }
   function update() {
@@ -150,8 +150,11 @@
   window.addEventListener("scroll", schedule, {passive: true});
   window.addEventListener("resize", schedule, {passive: true});
   const observer = new MutationObserver(schedule);
-  observer.observe(root, {attributes: true, attributeFilter: ["hidden", "class", "style"]});
-  for (const entry of entries) observer.observe(entry.section, {attributes: true, attributeFilter: ["hidden", "class", "style"]});
+  observer.observe(root, {attributes: true, attributeFilter: ["hidden", "class"]});
+  for (const entry of entries) {
+    observer.observe(entry.section, {attributes: true, attributeFilter: ["hidden", "class", "style"]});
+    entry.section.querySelector(":scope > details")?.addEventListener("toggle", schedule);
+  }
   if (typeof ResizeObserver !== "undefined") {
     const resize = new ResizeObserver(schedule);
     resize.observe(nav);
