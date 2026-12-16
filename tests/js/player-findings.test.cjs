@@ -39,3 +39,14 @@ test("no forced findings, no redundant categories, at most three",()=>{
   assert.deepEqual(choose([{percentile:50}]),{strengths:[],investigate:[]});
   assert.equal(eligibleRank({...hRank,percentile:null},100,20,"pa","minimum_pa"),false);
 });
+
+test("backup strength only if no primary; minimum 75; retain qualification",()=>{
+ const candidate=p=>({label:String(p),family:String(p),percentile:p,sample:100});
+ assert.deepEqual(choose([74.9,77,82,15].map(candidate)).strengths.map(x=>x.percentile),[82]);
+ assert.deepEqual(choose([85,82].map(candidate)).strengths.map(x=>x.percentile),[85]);
+ assert.equal(choose([74.9].map(candidate)).strengths.length,0);
+ const data={stats:{discipline:{whiff_pct:{status:"ok",value:.15,denominator:20}}},percentiles:{whiff_pct:{...hRank,percentile:78}}};
+ assert.equal(choose(hitter(data)).strengths.length,1);
+ data.stats.discipline.whiff_pct.denominator=19;
+ assert.equal(choose(hitter(data)).strengths.length,0);
+});

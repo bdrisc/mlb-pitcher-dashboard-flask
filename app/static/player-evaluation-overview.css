@@ -30,3 +30,14 @@
 @media(max-width:720px){.dashboard-shell #player-evaluation-overview > .section-heading{flex-direction:column;align-items:flex-start}.dashboard-shell #player-evaluation-overview > .section-heading > :last-child:not(:first-child){align-self:flex-start}}
 
 .performance-prior{display:block;font-size:.65rem;line-height:1.4;color:var(--muted);font-variant-numeric:tabular-nums;white-space:normal;margin-top:3px}
+
+/* T1 visual refinement: compact overview only, preserve other sections. */
+.player-evaluation-overview .player-overview-grid{gap:7px}
+.player-evaluation-overview .player-overview-metric{padding:7px 11px}
+.player-evaluation-overview .player-overview-line{gap:5px}
+.player-evaluation-overview .player-findings{margin-top:9px;padding-top:8px}
+.player-findings-scope[hidden]{display:none!important}
+.player-evaluation-overview .player-findings-grid{gap:10px 16px}
+.player-evaluation-overview .player-findings-grid h3{margin-bottom:3px}
+.player-evaluation-overview .finding-link{gap:1px;padding:4px 2px}
+.player-evaluation-overview .finding-empty{margin:3px 0 0}

@@ -32,7 +32,7 @@
   function add(list, candidate) {
     if (!number(candidate.value) || !number(candidate.percentile) ||
         candidate.percentile < 0 || candidate.percentile > 100) return;
-    if (candidate.percentile >= 85 || candidate.percentile <= 15) list.push(candidate);
+    if (candidate.percentile >= 75 || candidate.percentile <= 15) list.push(candidate);
   }
   function hitter(data) {
     const result = [], stats = data?.stats || {}, ranks = data?.percentiles || {};
@@ -97,19 +97,24 @@
     return result;
   }
   function choose(candidates) {
-    const select = (positive) => {
+    const select = (positive, minimum = 85, limit = 3) => {
       const used = new Set(), out = [];
-      const sorted = candidates.filter(c => positive ? c.percentile >= 85 : c.percentile <= 15)
+      const sorted = candidates.filter(c => positive ? c.percentile >= minimum : c.percentile <= 15)
         .sort((a,b) => (positive ? b.percentile-a.percentile : a.percentile-b.percentile) ||
           b.sample-a.sample || a.label.localeCompare(b.label));
       for (const c of sorted) {
         if (used.has(c.family)) continue;
         used.add(c.family);out.push(c);
-        if (out.length === 3) break;
+        if (out.length === limit) break;
       }
       return out;
     };
-    return {strengths:select(true),investigate:select(false)};
+    const primary = select(true);
+    return {strengths:primary.length ? primary : select(true,75,1),investigate:select(false)};
+  }
+  function ordinalPercentile(p) {
+    const n=Math.round(p),suffix=n%100>=11&&n%100<=13?"th":({1:"st",2:"nd",3:"rd"}[n%10]||"th");
+    return n+suffix;
   }
   function format(c) {
     if (c.format === "fraction") return (c.value*100).toFixed(1)+"%";
@@ -159,7 +164,8 @@
   }
   function render(data) {
     const full = role === "hitter" ? data.is_full_season : Object.keys(data.query || {}).length === 1 && number(data.query?.season);
-    status.textContent = full ? "Full-season findings" : "Findings for applied report sample";
+    status.hidden = !!full;
+    status.textContent = full ? "" : "Findings for applied report sample";
     const chosen = choose(role === "hitter" ? hitter(data) : pitcher(data));
     for (const list of lists) {
       list.replaceChildren();
@@ -171,9 +177,9 @@
         const btn=document.createElement("button");btn.type="button";btn.className="finding-link";
         const label=document.createElement("strong");label.textContent=c.label;
         const details=document.createElement("small");
-        details.textContent=format(c)+" · "+c.percentile.toFixed(1)+" favorable percentile · "+c.sample.toLocaleString("en-US")+" "+c.unit;
+        details.textContent=format(c)+" · "+ordinalPercentile(c.percentile)+" percentile";
         btn.append(label,details);
-        btn.title=c.bucket?"Focus report on this pitch family; click its table row again to restore the previous sample.":"View supporting statistic without changing report filters.";
+        btn.title=(c.bucket?"Focus report on this pitch family; click its table row again to restore the previous sample.":"View supporting statistic without changing report filters.")+" Direction-adjusted percentile (higher is better): "+c.percentile.toFixed(1)+"; "+c.sample.toLocaleString("en-US")+" "+c.unit+(c.percentile>=75&&c.percentile<85?"; secondary strength threshold.":".");
         btn.addEventListener("click",()=>{
           const target=targetFor(c);
           if (c.bucket && target?.matches("tr[data-bucket]") && !target.classList.contains("selected")) {
@@ -193,6 +199,7 @@
     }
   }
   function clear() {
+    status.hidden=false;
     status.textContent="Loading findings…";
     for (const list of lists) list.replaceChildren();
   }
