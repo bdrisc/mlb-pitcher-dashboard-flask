@@ -1789,3 +1789,40 @@ def test_release_shape_missing_tracking_displays_null_not_zero(profile_client, a
         assert pitch["release_side_pitch_count"] == 0
         assert pitch["release_point_sd_inches"] is None
         assert pitch["release_point_sd_pitch_count"] == 0
+
+def test_evaluation_overview_reads_pinned_era_and_reuses_profile(
+    profile_client, tmp_path, monkeypatch
+):
+    import hashlib
+    import json
+
+    evidence = {
+        "schema_version": 1,
+        "role": "pitcher",
+        "edition": "private",
+        "records": {"2026:100": {"era": 3.25, "era_qualified": False, "comparisons": {}}},
+    }
+    raw = json.dumps(evidence).encode()
+    path = tmp_path / "era.json"
+    path.write_bytes(raw)
+    monkeypatch.setenv("T1_OVERVIEW_EVIDENCE_PATH", str(path))
+    monkeypatch.setenv("T1_OVERVIEW_EVIDENCE_SHA256", hashlib.sha256(raw).hexdigest())
+    prefix = "/api/v1/pitchers/100/"
+    profile = profile_client.get(prefix + "profile?season=2026")
+    assert profile.status_code == 200
+    response = profile_client.get(prefix + "evaluation-overview?season=2026")
+    assert response.status_code == 200
+    data = response.json
+    assert data["player_id"] == 100
+    assert data["scope"] == "full_season"
+    assert data["season"] == 2026
+    cards = {r["key"]: r for r in data["metrics"]}
+    assert len(cards) == 6
+    assert cards["era"]["value"] == 3.25
+    assert cards["k_minus_bb_pct"]["value"] == profile.json["overall"]["k_minus_bb_pct"]
+    assert all("previous" not in r for r in cards.values())
+    monkeypatch.setenv("T1_OVERVIEW_EVIDENCE_SHA256", "bad")
+    bad = profile_client.get(prefix + "evaluation-overview?season=2026")
+    assert bad.status_code == 200
+    assert next(r for r in bad.json["metrics"] if r["key"] == "era")["value"] is None
+    assert profile_client.get(prefix + "evaluation-overview?season=2024").status_code == 400

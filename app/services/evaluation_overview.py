@@ -50,7 +50,7 @@ def season_cards(pid, season):
         card("xera", "xERA", published.get("xera"), 2, "Baseball Savant published xERA",
              qualified="xera" in ranks),
         card("k_minus_bb_pct", "K-BB%", metrics.get("k_minus_bb_pct"), 1,
-             "Existing pitcher K-BB% calculation", qualified="k_minus_bb_pct" in ranks,
+             "Existing pitcher K-BB% calculation", qualified="k_minus_bb_pct" in ranks and row["plate_appearances"] >= 20,
              suffix="%"),
         card("stuff_plus", "Stuff+", grades.get("overall"), 0, "FanGraphs season Stuff+"),
         card("location_plus", "Location+", grades.get("location_plus"), 0,
