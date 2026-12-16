@@ -50,3 +50,14 @@ test("backup strength only if no primary; minimum 75; retain qualification",()=>
  data.stats.discipline.whiff_pct.denominator=19;
  assert.equal(choose(hitter(data)).strengths.length,0);
 });
+
+test("backup concern only if no primary and retains sample gates",()=>{
+ const c=p=>({label:String(p),family:String(p),percentile:p,sample:100});
+ assert.deepEqual(choose([25,20,25.1,80].map(c)).investigate.map(x=>x.percentile),[20]);
+ assert.deepEqual(choose([15,20].map(c)).investigate.map(x=>x.percentile),[15]);
+ assert.equal(choose([25.1].map(c)).investigate.length,0);
+ const data={overall:{whiff_pct:12,percentiles:{whiff_pct:{...pRank,percentile:22}}},finding_sample_counts:{swings:20}};
+ assert.equal(choose(pitcher(data)).investigate[0].label,"Whiff%");
+ data.finding_sample_counts.swings=19;
+ assert.equal(choose(pitcher(data)).investigate.length,0);
+});

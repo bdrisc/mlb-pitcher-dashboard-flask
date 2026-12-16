@@ -41,3 +41,12 @@
 .player-evaluation-overview .player-findings-grid h3{margin-bottom:3px}
 .player-evaluation-overview .finding-link{gap:1px;padding:4px 2px}
 .player-evaluation-overview .finding-empty{margin:3px 0 0}
+
+/* T1 compact wide overview: respond to actual report width, including embeds. */
+.player-evaluation-overview{container-type:inline-size}
+.player-evaluation-overview .player-overview-metric{padding:6px 9px}
+.player-evaluation-overview .player-overview-grid{gap:6px}
+@container (min-width:1200px){
+ .player-evaluation-overview[data-role="hitter"] .player-overview-grid{grid-template-columns:repeat(8,minmax(0,1fr))}
+ .player-evaluation-overview[data-role="pitcher"] .player-overview-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
