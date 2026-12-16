@@ -55,3 +55,14 @@
 .player-evaluation-overview .player-overview-metric { text-align: center; }
 .player-evaluation-overview .player-overview-metric .player-overview-line { justify-content: center; }
 .player-evaluation-overview .player-overview-metric .player-overview-prior { text-align: center; }
+
+/* T1 final heading alignment: retain room for the right-hand collapse button. */
+#profile-content > #player-evaluation-overview.dashboard-section > .section-heading {
+  padding-inline-start: 0;
+  justify-content: space-between;
+}
+#profile-content > #player-evaluation-overview.dashboard-section.is-collapsed > .section-heading,
+#profile-content > #player-evaluation-overview.dashboard-section.report-nav-collapsed > .section-heading {
+  justify-content: flex-start;
+}
+#player-evaluation-overview #player-evaluation-heading { margin-inline-start: 0; text-align: left; }
