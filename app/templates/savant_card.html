@@ -3,7 +3,7 @@
 {% block title %}Statistical Pitcher Report · MLB Pitcher Dashboard{% endblock %}
 {% block body_class %}savant-page{% endblock %}
 
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='report-section-nav.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='report-section-nav.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='player-evaluation-overview.css') }}">{% endblock %}
 
 {% block content %}
   <main
@@ -173,6 +173,10 @@
         </div>
       </section>
 
+    <section class="dashboard-section player-evaluation-overview" id="player-evaluation-overview" data-role="pitcher" aria-labelledby="player-evaluation-heading">
+      <div class="section-heading"><h2 id="player-evaluation-heading">Pitcher Overview</h2><p class="player-overview-status" role="status">Select a season</p></div>
+      <div class="player-overview-grid"></div>
+    </section>
       <section class="dashboard-section" aria-labelledby="overview-heading">
         <div class="section-heading">
           <div>
@@ -668,6 +672,7 @@
   <script src="{{ url_for('static', filename='pitch-video.js') }}" defer></script>
   <script src="{{ url_for('static', filename='dashboard-sections.js') }}" defer></script>
   <script src="{{ url_for('static', filename='pitch-tunneling.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='player-evaluation-overview.js') }}" defer></script>
   <script src="{{ url_for('static', filename='savant-card.js') }}" defer></script>
   <script src="{{ url_for('static', filename='report-section-nav.js') }}" defer></script>
 {% endblock %}

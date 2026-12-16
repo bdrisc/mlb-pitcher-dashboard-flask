@@ -266,3 +266,16 @@ def pitcher_video_clip(pitcher_id: int, pitch_id: str):
         return jsonify({"message": "No matching official video"}), 404
     url = video_review.resolve_clip(play_id)
     return jsonify({"url": url})
+
+
+@api_blueprint.get("/pitchers/<int:pitcher_id>/evaluation-overview")
+def pitcher_evaluation_overview(pitcher_id):
+    year = request.args.get("season", type=int)
+    if year not in (2025, 2026):
+        return jsonify(error="unsupported_season"), 400
+    from app.services.evaluation_overview import build_overview
+
+    result = build_overview(pitcher_id, year)
+    if result is None:
+        return jsonify(error="pitcher_season_not_found"), 404
+    return jsonify(result)

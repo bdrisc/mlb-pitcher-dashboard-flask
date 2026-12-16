@@ -1,0 +1,7 @@
+# T1-02 compact evaluation overview — development candidate
+
+Full-season overview above the existing Performance Metrics, using existing source-backed values; no new percentile bars, arsenal mini-table, changes to metric formulas, or forced missing values. Switch-hitter Swing+ values remain separate by side. Projection comes from the existing manifest-verified frozen forecast, not an on-demand recalculation. The overview does not change when pitch filters change. It loads once per player-season, with bounded client cache and stale request protection.
+
+Prior-season comparisons are shown only for same-source, same-scope, independently qualified values. Current implementation uses available local prior-season data. The 2026 public snapshots do not have 2025 detailed pitch rows: a separate authorized historical summary export is still required for parity. Official ERA in the pitcher overview needs an authoritative source; do not infer it from pitch events. Cross-year custom model and FanGraphs grade comparisons remain withheld until source/version and eligibility are verified. No extra percentile profile or provenance initiative. Notable findings are T1-03.
+
+Acceptance: API contract and qualification unit tests, actual local and public data checks, previous-season source coverage, embedded and standalone browser checks, unchanged underlying metrics and existing filters. No main-branch change or deployment is authorized by this candidate.

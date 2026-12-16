@@ -1,0 +1,13 @@
+/* T1-02: existing palette, no changes to existing metric cards. */
+.player-overview-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
+.player-evaluation-overview[data-role="pitcher"] .player-overview-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.player-overview-metric { min-width: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--soft,var(--surface-soft)); padding: 11px 13px; }
+.player-overview-metric small { display: block; color: var(--muted); font-size: .69rem; font-weight: 750; }
+.player-overview-line { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+.player-overview-line strong { color: var(--ink); font-size: 1.22rem; font-variant-numeric: tabular-nums; }
+.player-overview-side,.player-overview-prior,.player-overview-status { color: var(--muted); font-size: .72rem; }
+.player-overview-prior { display: block; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media(max-width: 720px) {
+  .player-evaluation-overview .player-overview-grid,
+  .player-evaluation-overview[data-role="pitcher"] .player-overview-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

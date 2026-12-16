@@ -1086,6 +1086,7 @@ if (root) {
     elements.playerId.textContent = `MLB ID ${pitcher.mlb_id}`;
     elements.summary.textContent = `${formatCount(sample.pitches)} pitches across ${formatCount(sample.games)} ${sample.games === 1 ? "game" : "games"}`;
     renderMetricCards(overall, profile.query);
+    window.PlayerEvaluationOverview?.load(pitcher.mlb_id, profile.query?.season);
     renderArsenal(profile.arsenal);
     renderPitchRoles(profile.pitch_roles, profile.arsenal);
     window.PitchTunneling?.render(profile);
