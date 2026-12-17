@@ -44,28 +44,65 @@ def normalize_response(payload, season):
 
 
 def fetch_grades(season):
-    params = dict(
-        pos="all",
-        stats="pit",
-        lg="all",
-        qual=0,
-        type=36,
-        season=season,
-        season1=season,
-        ind=0,
-        month=0,
-        team=0,
-        rost=0,
-        pageitems=10000,
-        pagenum=1,
-    )
-    request = Request(
-        "https://www.fangraphs.com/api/leaders/major-league/data?" + urlencode(params),
-        headers={"User-Agent": "MLB-Pitch-Intelligence/1.0", "Accept": "application/json"},
-    )
-    with urlopen(request, timeout=30) as response:
-        payload = json.load(response)
-    return normalize_response(payload, season)
+    """Fetch the full season, rejecting incomplete or unstable pagination."""
+    from time import sleep
+
+    page_size = 100
+    rows, fg_ids, mlb_ids = [], set(), set()
+    total = None
+    for page in range(1, 31):
+        params = dict(
+            pos="all",
+            stats="pit",
+            lg="all",
+            qual=0,
+            type=36,
+            season=season,
+            season1=season,
+            ind=0,
+            month=0,
+            team=0,
+            rost=0,
+            pageitems=page_size,
+            pagenum=page,
+            sortstat="playerid",
+            sortdir="asc",
+        )
+        request = Request(
+            "https://www.fangraphs.com/api/leaders/major-league/data?" + urlencode(params),
+            headers={"User-Agent": "MLB-Pitch-Intelligence/1.0", "Accept": "application/json"},
+        )
+        with urlopen(request, timeout=30) as response:
+            payload = json.load(response)
+        reported = int(payload["totalCount"])
+        if total is None:
+            total = reported
+        if not 1 <= total <= 3000 or reported != total:
+            raise ValueError("FanGraphs leaderboard total changed; cached data preserved.")
+        batch = payload.get("data")
+        if not isinstance(batch, list) or not batch or len(batch) > page_size:
+            raise ValueError("Invalid FanGraphs leaderboard page; cached data preserved.")
+        for row in batch:
+            if row.get("Season") != season:
+                raise ValueError("FanGraphs returned an unexpected season.")
+            if row.get("playerid") is None:
+                raise ValueError("FanGraphs player ID missing.")
+            fg_id = int(row["playerid"])
+            if fg_id <= 0 or fg_id in fg_ids:
+                raise ValueError("Invalid or repeated FanGraphs player ID.")
+            fg_ids.add(fg_id)
+            if row.get("xMLBAMID"):
+                mlb_id = int(row["xMLBAMID"])
+                if mlb_id <= 0 or mlb_id in mlb_ids:
+                    raise ValueError("Invalid or repeated MLBAM player ID.")
+                mlb_ids.add(mlb_id)
+            rows.append(row)
+        if len(rows) == total:
+            return normalize_response({"data": rows, "totalCount": total}, season)
+        if len(rows) > total or len(batch) < page_size:
+            raise ValueError("Incomplete FanGraphs leaderboard; cached data preserved.")
+        sleep(0.4)
+    raise ValueError("FanGraphs pagination limit reached; cached data preserved.")
 
 
 if __name__ == "__main__":

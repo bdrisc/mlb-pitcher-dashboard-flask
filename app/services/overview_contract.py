@@ -1,13 +1,10 @@
 """Compact, read-only season overview; no duplicate metric formulas."""
+
 from math import isfinite
 
 
 def finite(value):
-    return (
-        not isinstance(value, bool)
-        and isinstance(value, (int, float))
-        and isfinite(value)
-    )
+    return not isinstance(value, bool) and isinstance(value, (int, float)) and isfinite(value)
 
 
 def card(key, label, value, digits, source, *, qualified=False, side=None, suffix=""):

@@ -1790,6 +1790,7 @@ def test_release_shape_missing_tracking_displays_null_not_zero(profile_client, a
         assert pitch["release_point_sd_inches"] is None
         assert pitch["release_point_sd_pitch_count"] == 0
 
+
 def test_evaluation_overview_reads_pinned_era_and_reuses_profile(
     profile_client, tmp_path, monkeypatch
 ):

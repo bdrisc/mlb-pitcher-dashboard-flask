@@ -7,7 +7,9 @@ def test_evidence_requires_matching_current_value_source_and_qualification():
     pair = {"current": 2.5, "previous": 3.1, "source": "MLB Stats API"}
     evidence = {"comparisons": {"era": pair}}
     assert apply_history([row], evidence, "pitcher", 2026)[0]["previous"] == {
-        "season": 2025, "value": 3.1, "change": -0.6
+        "season": 2025,
+        "value": 3.1,
+        "change": -0.6,
     }
     for changes in ({"qualified": False}, {"source": "other"}, {"value": 2.6}):
         invalid = {**row, **changes}
@@ -26,11 +28,14 @@ def test_evidence_never_uses_wrong_year_or_unsupported_models():
 def test_detail_history_requires_certified_scope_and_sample():
     from app.services.overview_evidence import performance_history
 
-    evidence = {"pitch_rows": 1000, "comparisons": {
-        "whiff_pct": {"current": 25.1, "previous": 27.2, "source": "pitcher_profile"},
-        "stuff_plus": {"current": 110, "previous": 100, "source": "fangraphs"},
-        "barrel_pct": {"current": 4, "previous": 5, "source": "wrong"},
-    }}
+    evidence = {
+        "pitch_rows": 1000,
+        "comparisons": {
+            "whiff_pct": {"current": 25.1, "previous": 27.2, "source": "pitcher_profile"},
+            "stuff_plus": {"current": 110, "previous": 100, "source": "fangraphs"},
+            "barrel_pct": {"current": 4, "previous": 5, "source": "wrong"},
+        },
+    }
     result = performance_history(evidence, "pitcher", 2026)
     assert set(result) == {"whiff_pct"}
     assert result["whiff_pct"]["pitch_rows"] == 1000

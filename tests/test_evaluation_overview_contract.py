@@ -5,7 +5,9 @@ def test_qualified_comparison_and_percentage_point_delta():
     current = [card("kbb", "K-BB%", 20.1, 1, "same", qualified=True, suffix="%")]
     previous = [card("kbb", "K-BB%", 17.6, 1, "same", qualified=True, suffix="%")]
     assert compare_cards(current, previous, 2025)[0]["previous"] == {
-        "season": 2025, "value": 17.6, "change": 2.5,
+        "season": 2025,
+        "value": 17.6,
+        "change": 2.5,
     }
 
 
