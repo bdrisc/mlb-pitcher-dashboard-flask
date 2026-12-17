@@ -869,6 +869,7 @@ def build_pitcher_profile(pitcher_id: int, filters: PitchFilters) -> dict[str, A
     stuff = profile_grades(pitcher_id, filters.season)
     arsenal = _arsenal_rows(conditions, total_pitches, filters.season, player.throws)
     from app.services.filtered_movement_spin import filtered_movement_spin
+
     movement_spin = filtered_movement_spin(conditions, filters.season)
     active_spin_by_pitch = published_active_spin(pitcher_id, filters.season)
     for pitch in arsenal:
@@ -995,4 +996,5 @@ def build_pitcher_profile(pitcher_id: int, filters: PitchFilters) -> dict[str, A
         "times_through_order_splits": _times_through_order_splits(conditions, total_pitches),
     }
     from app.services.filtered_public_metrics import apply_public_filters
+
     return apply_public_filters(profile, pitcher_id, filters)
