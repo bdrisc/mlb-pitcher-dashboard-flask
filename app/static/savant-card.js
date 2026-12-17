@@ -610,9 +610,17 @@ if (root) {
       tableCell(row, formatMetric("usage_pct", pitch.usage_pct), "emphasized-cell");
       tableCell(row, formatMetric("run_value_per_100", pitch.run_value_per_100)).title = runValueTitle(pitch);
       tableCell(row, formatMetric("expected_run_value_per_100", pitch.expected_run_value_per_100)).title = expectedRunValueTitle(pitch);
-      tableCell(row, formatMetric("stuff_plus", pitch.stuff_plus));
-      tableCell(row, formatMetric("location_plus", pitch.location_plus));
-      tableCell(row, formatMetric("pitching_plus", pitch.pitching_plus));
+      for (const metric of ["stuff_plus", "location_plus", "pitching_plus"]) {
+        const ref = pitch.fangraphs_family_grades?.[metric];
+        const exact = pitch[metric];
+        const shared = exact == null && ref && Number.isFinite(ref.value);
+        const cell = tableCell(row, shared ? formatMetric(metric, ref.value) + "†" : formatMetric(metric, exact));
+        cell.title = shared
+          ? "FanGraphs SL full-season family reference (†), not an independent grade for this Statcast pitch. Observed Statcast family: " + ref.statcast_family_types.join(", ") + "."
+          : exact == null ? "No independently matched FanGraphs grade available."
+          : "FanGraphs published full-season pitch grade; active filters do not change it.";
+        if (shared) cell.setAttribute("aria-label", cell.textContent + " — shared FanGraphs slider-family reference, not an individual pitch grade");
+      }
       tableCell(row, formatMetric("avg_velocity", pitch.avg_velocity));
       tableCell(row, formatMetric("avg_effective_velocity", pitch.avg_effective_velocity)).title = `Average official Statcast Perceived Velocity (effective_speed; mph), adjusted for release extension relative to an average MLB release point. Not a pitch-location-based Effective Velocity or sequencing adjustment. ${formatCount(pitch.effective_velocity_pitch_count)} of ${formatCount(pitch.pitch_count)} selected pitches have valid effective-speed tracking; automatic balls/strikes excluded. Responds to active filters.`;
       tableCell(row, formatMetric("max_velocity", pitch.max_velocity));
