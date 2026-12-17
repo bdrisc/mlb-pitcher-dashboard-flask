@@ -80,3 +80,30 @@ def test_private_or_conflicting_base_rejected():
     conflicting["records"]["2026:100"]["era"] = 5.0
     with pytest.raises(ValueError):
         merge_public(conflicting, {2026: current})
+
+
+def test_sealed_public_era_runtime_and_private_isolation(app, monkeypatch):
+    from app.services.overview_contract import card
+    from app.services.overview_evidence import apply_history, record
+
+    monkeypatch.delenv("T1_OVERVIEW_EVIDENCE_PATH", raising=False)
+    monkeypatch.delenv("T1_OVERVIEW_EVIDENCE_SHA256", raising=False)
+    with app.app_context():
+        app.config["APP_ENV"] = "production"
+        evidence = record("pitcher", 694297, 2026)
+        assert evidence["era"] == 3.77
+        assert record("pitcher", 694297, 2025)["era"] == 5.25
+        current = card(
+            "era", "ERA", 3.77, 2, "Official MLB Stats API season ERA", qualified=True
+        )
+        assert apply_history([current], evidence, "pitcher", 2026)[0]["previous"] == {
+            "season": 2025,
+            "value": 5.25,
+            "change": -1.48,
+        }
+        app.config["APP_ENV"] = "development"
+        app.config["HUB_PUBLIC_FRAME_ORIGIN"] = ""
+        app.config["PUBLIC_HITTER_SNAPSHOT_DIR"] = ""
+        assert record("pitcher", 694297, 2026) == {}
+        app.config["HUB_PUBLIC_FRAME_ORIGIN"] = "https://example.com"
+        assert record("pitcher", 694297, 2026)["era"] == 3.77
