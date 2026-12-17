@@ -70,10 +70,18 @@ def season_cards(pid, season):
         ),
         card("stuff_plus", "Stuff+", grades.get("overall"), 0, "FanGraphs season Stuff+"),
         card(
-            "location_plus", "Location+", grades.get("location_plus"), 0, "FanGraphs season Location+"
+            "location_plus",
+            "Location+",
+            grades.get("location_plus"),
+            0,
+            "FanGraphs season Location+",
         ),
         card(
-            "pitching_plus", "Pitching+", grades.get("pitching_plus"), 0, "FanGraphs season Pitching+"
+            "pitching_plus",
+            "Pitching+",
+            grades.get("pitching_plus"),
+            0,
+            "FanGraphs season Pitching+",
         ),
     ]
 
