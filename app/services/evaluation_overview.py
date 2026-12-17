@@ -11,6 +11,7 @@ from app.services.pitcher_profiles import _metric_columns, _performance_metrics
 from app.services.published_pitching import published_references
 from app.services.overview_evidence import apply_history, performance_history, record
 from app.services.overview_contract import card, compare_cards
+from app.services.official_era import local_era
 
 
 def season_cards(pid, season):
@@ -41,11 +42,12 @@ def season_cards(pid, season):
     ranks = build_percentiles(pid, filters, row, metrics, player.throws)
     evidence = record("pitcher", pid, season)
     regular = row["regular_pitch_rows"] == row["pitch_count"]
+    era_evidence = local_era(pid, season) or evidence
     return [
         card(
-            "era", "ERA", evidence.get("era") if regular else None, 2,
+            "era", "ERA", era_evidence.get("era") if regular else None, 2,
             "Official MLB Stats API season ERA",
-            qualified=regular and evidence.get("era_qualified") is True,
+            qualified=regular and era_evidence.get("era_qualified") is True,
         ),
         card("xera", "xERA", published.get("xera"), 2, "Baseball Savant published xERA",
              qualified="xera" in ranks),

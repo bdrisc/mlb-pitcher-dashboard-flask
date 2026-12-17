@@ -15,6 +15,7 @@ from app.services.database_queries import pitch_filter_conditions, pitcher_team_
 from app.services.expected_run_value import expected_run_value_columns, xrv_quality_status
 from app.services.expected_woba import FREE_PASS_EVENTS, STRIKEOUT_EVENTS, full_xwoba_expressions
 from app.services.fangraphs_stuff import profile_grades
+from app.services.grade_reconciliation import reconcile_grades
 from app.services.filters import PitchFilters
 from app.services.movement_reference import movement_vs_average
 from app.services.performance_percentiles import build_percentiles
@@ -904,31 +905,27 @@ def build_pitcher_profile(pitcher_id: int, filters: PitchFilters) -> dict[str, A
             if count and hypot(sine, cosine) / count > 1e-6
             else None
         )
-    # FanGraphs' slider category can combine Statcast sliders and sweepers.
-    has_sweeper = (
-        db.session.scalar(
-            select(Pitch.pitch_id)
+    # Determine category ambiguity from the entire season, not the filtered arsenal.
+    season_types = set()
+    if filters.season is not None:
+        season_types = set(db.session.scalars(
+            select(Pitch.pitch_type)
             .join(Game, Game.game_pk == Pitch.game_pk)
-            .where(
-                Pitch.pitcher_id == pitcher_id,
-                Game.season == filters.season,
-                Pitch.pitch_type.in_(("ST", "SV")),
-            )
-            .limit(1)
-        )
-        is not None
-    )
-    ambiguous_slider = has_sweeper and stuff["pitches"].get("ST") is None
+            .where(Pitch.pitcher_id == pitcher_id, Game.season == filters.season,
+                   or_(Game.game_type == "R", Game.game_type.is_(None)),
+                   Pitch.pitch_type.in_(("SL", "ST", "SV")))
+            .distinct()
+        ))
+    has_family_reference = False
     for pitch in arsenal:
-        pitch["stuff_plus"] = stuff["pitches"].get(pitch["pitch_type"])
-        pitch["location_plus"] = stuff["pitch_location"].get(pitch["pitch_type"])
-        pitch["pitching_plus"] = stuff["pitch_pitching"].get(pitch["pitch_type"])
-        if ambiguous_slider and pitch["pitch_type"] == "SL":
-            for metric in ("stuff_plus", "location_plus", "pitching_plus"):
-                pitch[metric] = None
-    if ambiguous_slider and stuff["overall"] is not None:
+        exact, family = reconcile_grades(pitch["pitch_type"], season_types, stuff)
+        pitch.update(exact)
+        pitch["fangraphs_family_grades"] = family
+        has_family_reference |= bool(family)
+    if has_family_reference:
         stuff["message"] += (
-            " Slider/sweeper grades are withheld where categories cannot be separated."
+            " Individual slider-family grades are withheld where categories cannot be "
+            "separated; labeled FanGraphs SL references remain available."
         )
 
     published = published_references(pitcher_id, filters.season)

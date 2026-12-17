@@ -148,3 +148,23 @@ def sync_published(season, timeout):
         raise click.ClickException(
             f"{len(errors)} publisher source(s) were unavailable; successful imports were saved."
         )
+
+
+@published_cli.command("sync-era")
+@click.option("--season", required=True, type=click.IntRange(2008, 2100))
+@with_appcontext
+def sync_era(season):
+    """Acquire complete official MLB ERA into the local instance directory."""
+    from flask import current_app
+    from app.services.official_era import _local_allowed, acquire, cache_path, write_cache
+
+    if not _local_allowed():
+        raise click.ClickException("ERA cache acquisition is restricted to local development.")
+    try:
+        payload = acquire(season)
+        path = cache_path(current_app.instance_path, season)
+        write_cache(path, payload)
+    except Exception as exc:
+        raise click.ClickException(f"ERA acquisition failed; previous cache preserved: {exc}") from exc
+    rows = payload["records"]
+    click.echo(f"{season}: {len(rows)} MLB pitchers; {sum(row['era'] is not None for row in rows.values())} defined ERA values; {path}")
