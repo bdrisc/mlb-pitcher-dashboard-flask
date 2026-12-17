@@ -1358,7 +1358,10 @@ def test_published_season_rates_replace_computed_metrics(app, profile_client):
     assert left["xera"] is None
 
     for extra in ("&pitch_type=FF", "&date_from=2026-04-01", "&balls=0&strikes=1"):
-        assert profile_client.get(url + extra).json["overall"]["fip"] == 3.45
+        filtered = profile_client.get(url + extra).json
+        assert all(filtered["overall"][key] is None for key in ("fip", "xfip", "siera", "xera"))
+        for split in filtered["platoon_splits"]:
+            assert all(split[key] is None for key in ("fip", "xfip", "siera", "xera"))
 
     sides = {row["batter_side"]: row for row in result["platoon_splits"]}
     assert sides["R"]["fip"] == 3.01

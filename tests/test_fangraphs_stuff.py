@@ -113,7 +113,7 @@ def test_seed_is_idempotent_and_does_not_overwrite_refresh(app):
         assert db.session.get(FanGraphsStuff, key).stuff_plus == 222
 
 
-def test_profile_filters_keep_season_reference_and_withhold_ambiguous_slider(app):
+def test_profile_filters_use_exact_pitch_grade_and_withhold_ambiguous_slider(app):
     with app.app_context():
         db.session.add(Player(mlb_id=100, player_name="Test"))
         db.session.add(
@@ -142,12 +142,18 @@ def test_profile_filters_keep_season_reference_and_withhold_ambiguous_slider(app
     response = client.get("/api/v1/pitchers/100/profile?season=2026&pitch_type=SL")
     assert response.status_code == 200
     data = response.get_json()
-    assert data["overall"]["stuff_plus"] == 114.4
+    assert data["overall"]["stuff_plus"] is None
     assert data["arsenal"][0]["stuff_plus"] is None
-    assert data["arsenal"][0]["fangraphs_family_grades"]["stuff_plus"]["value"] == 118
+    assert "fangraphs_family_grades" not in data["arsenal"][0]
+    full = client.get("/api/v1/pitchers/100/profile?season=2026").get_json()
+    assert full["overall"]["stuff_plus"] == 114.4
+    slider = next(p for p in full["arsenal"] if p["pitch_type"] == "SL")
+    assert slider["stuff_plus"] is None
+    assert slider["fangraphs_family_grades"]["stuff_plus"]["value"] == 118
     assert "withheld" in data["fangraphs"]["message"]
     response = client.get("/api/v1/pitchers/100/profile?season=2026&pitch_type=FF")
     assert response.get_json()["arsenal"][0]["stuff_plus"] == 123.2
+    assert response.get_json()["overall"]["stuff_plus"] == 123.2
     response = client.get("/api/v1/pitchers/100/profile")
     assert response.get_json()["overall"]["stuff_plus"] is None
 

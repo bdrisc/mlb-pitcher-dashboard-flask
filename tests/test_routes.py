@@ -395,7 +395,10 @@ def test_savant_card_javascript_is_served_as_a_static_asset(client):
     assert response.data.index(
         b'tableCell(row, formatMetric("horizontal_break"'
     ) < response.data.index(b'tableCell(row, formatMetric("avg_release_height"')
-    assert b"Full-season reference, NOT recalculated" in response.data
+    assert b"Movement-inferred spin efficiency" in response.data
+    assert b"not measured spin" in response.data
+    assert b"Full-season pitch-type reference" in response.data
+    assert b"estimateAvailable" in response.data
 
     charts_response = client.get("/static/savant-card-charts.js")
     assert charts_response.status_code == 200
