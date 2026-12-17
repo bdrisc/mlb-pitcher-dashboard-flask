@@ -1,12 +1,11 @@
 """Compact, read-only season overview; no duplicate metric formulas."""
+
 from math import isfinite
 
 
 def finite(value):
     return (
-        not isinstance(value, bool)
-        and isinstance(value, (int, float))
-        and isfinite(value)
+        not isinstance(value, bool) and isinstance(value, (int, float)) and isfinite(value)
     )
 
 
