@@ -71,9 +71,70 @@
     }
   }
 
+  function selectedPitcherContext(context) {
+    if (role !== "pitcher" || !context?.query || !context?.overall) return false;
+    return Object.keys(context.query).some(key => key !== "season" && key !== "pitcher");
+  }
+
+  function selectedPitcherRows(seasonRows, context) {
+    const query = context.query;
+    const narrow = Object.keys(query).filter(key => key !== "season" && key !== "pitcher");
+    const types = Array.isArray(query.pitch_type) ? query.pitch_type : query.pitch_type ? [query.pitch_type] : [];
+    const singlePitch = narrow.length === 1 && narrow[0] === "pitch_type" && types.length === 1;
+    const pitch = singlePitch && Array.isArray(context.arsenal)
+      ? context.arsenal.find(item => item.pitch_type === types[0]) : null;
+    const pa = context.sample?.plate_appearances;
+    return order.map(([key, label]) => {
+      const benchmark = seasonRows.find(row => row.key === key);
+      const row = {
+        key, label, value: null, digits: key === "era" || key === "xera" ? 2 : 0,
+        source: "No verified value for this exact filtered sample.",
+        season_reference: benchmark && valid(benchmark.value) ? benchmark : null,
+      };
+      if (key === "era" && context.filtered_run_prevention?.scope === "official_complete_appearances") {
+        const official = context.filtered_run_prevention;
+        row.value = valid(official.era) ? official.era : null;
+        row.source = "Official MLB game logs for complete appearances matching date, team and venue filters. " +
+          `${official.games} games; ${official.outs} outs; ${official.earned_runs} ER. ` +
+          (official.official_only_games ? `${official.official_only_games} official appearance(s) without Statcast pitch rows; ` : "") +
+          "No earned runs are attributed to individual pitch types, batter sides or counts.";
+      } else if (key === "xera" && context.filtered_run_prevention?.estimates?.scope === "estimated_complete_appearances") {
+        const estimate = context.filtered_run_prevention.estimates;
+        row.value = valid(estimate.xera) ? estimate.xera : null;
+        row.estimated = valid(estimate.xera);
+        row.source = estimate.xera_method + ". " + estimate.batters_faced + " BF; " +
+          (100 * estimate.xwoba_coverage).toFixed(1) + "% expected outcome coverage. " +
+          "Unavailable outside validated model range.";
+      } else if (key === "k_minus_bb_pct") {
+        row.digits = 1;
+        row.suffix = "%";
+        row.value = valid(pa) && pa > 0 && valid(context.overall.k_minus_bb_pct)
+          ? context.overall.k_minus_bb_pct : null;
+        row.source = "K-BB% on plate appearances ending within the selected pitches. " +
+          "Not all plate appearances that reached the selected count or pitch type. " +
+          (valid(pa) ? `${pa} completed PA${pa < 20 ? " (small sample)" : ""}.` : "");
+      } else if (["stuff_plus", "location_plus", "pitching_plus"].includes(key) && pitch) {
+        if (valid(pitch[key])) {
+          row.value = pitch[key];
+          row.source = "Official FanGraphs full-season grade for the selected pitch type. " +
+            "Only a pitch-type filter is active; no narrower sample is claimed.";
+        } else {
+          const family = pitch.fangraphs_family_grades?.[key];
+          if (family?.scope === "full_season_slider_family_reference" && valid(family.value)) {
+            row.family_reference = family.value;
+            row.source = "No independent pitch-type grade; the labeled slider-family reference is separate.";
+          }
+        }
+      }
+      return row;
+    });
+  }
+
   function render(rows, season, message) {
+    const filtered = selectedPitcherContext(reportContext);
+    if (filtered) rows = selectedPitcherRows(rows, reportContext);
     grid.replaceChildren();
-    status.textContent = message || season + " · Full Season";
+    status.textContent = message || (filtered ? String(season || "") : season + " · Full Season");
     for (const [key, label] of order) {
       const tile = element("div", "player-overview-metric");
       tile.append(element("small", "", label));
@@ -83,6 +144,10 @@
         if (row.side === "L" || row.side === "R") line.append(element("span", "player-overview-side", row.side + "HH"));
         const value = element("strong", "", format(row, row.value));
         if (row.source) value.title = row.source;
+        if (filtered && row.season_reference) {
+          const ref = row.season_reference;
+          value.title = (value.title || "") + " Full-season reference: " + format(ref, ref.value) + ".";
+        }
         line.append(value);
         tile.append(line);
         const old = row.previous;
@@ -103,7 +168,13 @@
     const supported = Number.isSafeInteger(id) && id > 0 && [2025, 2026].includes(year);
     const key = supported ? id + ":" + year : "";
     reportContext = context || null;
-    if (key && currentKey === key) {syncHistory();return;}
+    if (key && currentKey === key) {
+      if (role === "pitcher") {
+        const cached = cache.get(key);
+        render(cached?.metrics || [], year, cached ? undefined : year + " · Loading season overview…");
+      } else { syncHistory(); }
+      return;
+    }
     history = {};
     currentKey = key;
     generation += 1;

@@ -868,6 +868,8 @@ def build_pitcher_profile(pitcher_id: int, filters: PitchFilters) -> dict[str, A
 
     stuff = profile_grades(pitcher_id, filters.season)
     arsenal = _arsenal_rows(conditions, total_pitches, filters.season, player.throws)
+    from app.services.filtered_movement_spin import filtered_movement_spin
+    movement_spin = filtered_movement_spin(conditions, filters.season)
     active_spin_by_pitch = published_active_spin(pitcher_id, filters.season)
     for pitch in arsenal:
         # Official full-season measured value: never an inferred per-pitch
@@ -875,6 +877,7 @@ def build_pitcher_profile(pitcher_id: int, filters: PitchFilters) -> dict[str, A
         pitch["spin_efficiency_pct"] = active_spin_by_pitch.get(pitch["pitch_type"])
         pitch["spin_efficiency_scope"] = "full_season"
         pitch["spin_efficiency_season"] = filters.season
+        pitch["movement_spin_estimate"] = movement_spin.get(pitch["pitch_type"])
 
     # Spin axis is circular: 359° and 1° average to 0°, not 180°.
     # Use the same pitcher, season, count, hand, and date filters as the arsenal.
@@ -947,7 +950,7 @@ def build_pitcher_profile(pitcher_id: int, filters: PitchFilters) -> dict[str, A
         overall_metrics["xwoba_against"] = official_xwoba
         overall_metrics["xwoba_source"] = "savant"
 
-    return {
+    profile = {
         "fangraphs": stuff,
         "pitcher": {
             "mlb_id": player.mlb_id,
@@ -991,3 +994,5 @@ def build_pitcher_profile(pitcher_id: int, filters: PitchFilters) -> dict[str, A
         "platoon_splits": split_rows,
         "times_through_order_splits": _times_through_order_splits(conditions, total_pitches),
     }
+    from app.services.filtered_public_metrics import apply_public_filters
+    return apply_public_filters(profile, pitcher_id, filters)

@@ -365,6 +365,16 @@ if (root) {
   function renderMetricCards(overall, query = {}) {
     document.querySelectorAll("[data-metric]").forEach((element) => {
       const key = element.dataset.metric;
+      // FIL-09: server has resolved exact filter scope; never fall back to a season value.
+      if (Object.prototype.hasOwnProperty.call(overall.filter_metric_sources || {}, key)) {
+        element.textContent = formatMetric(key, overall[key]);
+        element.title = overall.filter_metric_sources[key];
+        const tile = element.closest(".compact-metric");
+        const caption = tile?.querySelector("[data-metric-percentile]");
+        if (caption) { caption.hidden = true; caption.textContent = ""; caption.title = ""; }
+        tile?.removeAttribute("data-percentile-band");
+        return;
+      }
       const publishedOutsideScope = ["fip", "xfip", "siera", "xera"].includes(key) &&
         Boolean(query.count_group || query.home_away);
       element.textContent = formatMetric(key, publishedOutsideScope ? null : overall[key]);
@@ -585,7 +595,7 @@ if (root) {
     });
   }
 
-  function renderArsenal(arsenal) {
+  function renderArsenal(arsenal, query = {}) {
     elements.arsenal.replaceChildren();
     // Rows are created in the default overview order before the active view is applied.
     moveArsenalColumnBefore("Extension", "Release Height");
@@ -626,7 +636,14 @@ if (root) {
       tableCell(row, formatMetric("max_velocity", pitch.max_velocity));
       tableCell(row, formatMetric("avg_spin", pitch.avg_spin));
       tableCell(row, formatMetric("avg_spin_axis", pitch.avg_spin_axis)).title = `Circular average of official Statcast spin axes (0–360°) for this pitch type. 0° = topspin; 180° = backspin. ${formatCount(pitch.spin_axis_pitch_count)} of ${formatCount(pitch.pitch_count)} selected pitches have valid tracked spin axis. Automatic calls excluded. Undefined when directions cancel out. Responds to active filters.`;
-      tableCell(row, formatMetric("spin_efficiency_pct", pitch.spin_efficiency_pct)).title = `Official directly measured, spin-based Baseball Savant Active Spin % for ${pitch.spin_efficiency_season || "the selected season"} and this pitch type. Full-season reference, NOT recalculated for date, batter handedness, count, venue, or other narrower filters. No movement-derived estimate; unavailable values appear as —. High or low efficiency is not automatically better.`;
+      const movementSpin = pitch.movement_spin_estimate;
+      const measuredSpin = formatMetric("spin_efficiency_pct", pitch.spin_efficiency_pct);
+      const filteredSpin = profileSampleLabel(query) === "Filtered Sample";
+      const estimateAvailable = movementSpin?.status === "ok" && Number.isFinite(movementSpin.value);
+      const spinCell = tableCell(row, filteredSpin ? (estimateAvailable ? formatMetric("spin_efficiency_pct", movementSpin.value) : "—") : measuredSpin);
+      spinCell.title = filteredSpin
+        ? "Movement-inferred spin efficiency (Nathan 2020 prescription A, nominal air density), not measured spin. Season aggregates validated; individual filtered samples not independently verified. Full-season measured Active Spin: " + measuredSpin + ". " + (movementSpin ? `${movementSpin.scored}/${movementSpin.pitches} scored; ${movementSpin.over100} above 100%; status ${movementSpin.status}. ${movementSpin.pitches < 50 ? "Small sample (under 50 pitches); interpret cautiously. " : ""}` : "No supported estimate. ") + "Requires 95% valid tracking. Apparent movement efficiency can exceed 100%; not a physical spin fraction."
+        : "Official directly measured, spin-based Baseball Savant Active Spin % for " + (pitch.spin_efficiency_season || "the selected season") + ". Full-season pitch-type reference.";
       tableCell(row, formatMetric("avg_arm_angle", pitch.avg_arm_angle)).title = `Average release arm angle measured from horizontal (0°) to over the top (90°). ${formatCount(pitch.arm_angle_pitch_count)} of ${formatCount(pitch.pitch_count)} selected pitches have valid arm-angle tracking. Responds to active filters.`;
       tableCell(row, formatMetric("horizontal_break", pitch.horizontal_break));
       tableCell(row, formatMetric("vertical_break", pitch.vertical_break));
@@ -830,12 +847,13 @@ if (root) {
     });
   }
 
-  function splitMetric(label, key, value) {
+  function splitMetric(label, key, value, source) {
     const wrapper = document.createElement("div");
     const term = document.createElement("dt");
     const description = document.createElement("dd");
     term.textContent = label;
     description.textContent = formatMetric(key, value);
+    if (source) description.title = source;
     wrapper.append(term, description);
     return wrapper;
   }
@@ -864,7 +882,7 @@ if (root) {
         splitMetric("LD%", "ld_pct", split.ld_pct),
         splitMetric("PU%", "pu_pct", split.pu_pct),
         splitMetric("xwOBAcon", "xwoba_on_contact", split.xwoba_on_contact),
-        splitMetric("FIP (FG)", "fip", split.fip),
+        splitMetric(split.filtered_fip_source ? "FIP" : "FIP (FG)", "fip", split.fip, split.filtered_fip_source),
         splitMetric("xFIP (FG)", "xfip", split.xfip),
         splitMetric("SIERA (FG)", "siera", split.siera),
       );
@@ -1097,7 +1115,7 @@ if (root) {
     elements.summary.textContent = `${formatCount(sample.pitches)} pitches across ${formatCount(sample.games)} ${sample.games === 1 ? "game" : "games"}`;
     renderMetricCards(overall, profile.query);
     window.PlayerEvaluationOverview?.load(pitcher.mlb_id, profile.query?.season, profile);
-    renderArsenal(profile.arsenal);
+    renderArsenal(profile.arsenal, profile.query);
     renderPitchRoles(profile.pitch_roles, profile.arsenal);
     window.PitchTunneling?.render(profile);
     renderTransitions(profile.pitch_transition_matrix);
