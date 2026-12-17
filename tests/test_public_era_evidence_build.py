@@ -93,9 +93,7 @@ def test_sealed_public_era_runtime_and_private_isolation(app, monkeypatch):
         evidence = record("pitcher", 694297, 2026)
         assert evidence["era"] == 3.77
         assert record("pitcher", 694297, 2025)["era"] == 5.25
-        current = card(
-            "era", "ERA", 3.77, 2, "Official MLB Stats API season ERA", qualified=True
-        )
+        current = card("era", "ERA", 3.77, 2, "Official MLB Stats API season ERA", qualified=True)
         assert apply_history([current], evidence, "pitcher", 2026)[0]["previous"] == {
             "season": 2025,
             "value": 5.25,

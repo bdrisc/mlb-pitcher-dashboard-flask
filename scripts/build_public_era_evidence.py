@@ -44,9 +44,7 @@ def validate_era_records(payload, year, expected_count):
             or era < 0
         ):
             raise ValueError(f"{year}:{pid}: invalid official ERA counts")
-        calculated = (Decimal(27) * er / outs).quantize(
-            Decimal("0.01"), rounding=ROUND_HALF_UP
-        )
+        calculated = (Decimal(27) * er / outs).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         if abs(Decimal(str(era)) - calculated) > Decimal("0.01"):
             raise ValueError(f"{year}:{pid}: ERA does not reconcile with earned runs and outs")
         result[pid] = {"era": era, "era_qualified": outs >= MIN_COMPARISON_OUTS}
@@ -94,6 +92,7 @@ def merge_public(base, seasons):
                         "previous": previous["era"],
                         "source": "MLB Stats API",
                     }
+
     # No non-ERA data may be introduced or changed by this generator.
     def without_era(row):
         out = deepcopy(row)
@@ -129,13 +128,11 @@ def main():
             json.loads(source.read_text(encoding="utf-8")), year, count
         )
     merged = merge_public(base, seasons)
-    data = (json.dumps(merged, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
+    data = json.dumps(merged, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n"
     encoded = data.encode("utf-8")
     target.write_bytes(encoded)
     checksum.write_bytes((hashlib.sha256(encoded).hexdigest() + "\n").encode("ascii"))
-    pairs = sum(
-        "era" in row.get("comparisons", {}) for row in merged["records"].values()
-    )
+    pairs = sum("era" in row.get("comparisons", {}) for row in merged["records"].values())
     print(f"PUBLIC ERA: {len(seasons[2025])} / {len(seasons[2026])} pitcher seasons")
     print(f"ERA comparisons qualified in both seasons: {pairs}")
     print(f"Preserved existing public evidence records: {len(base['records'])}")

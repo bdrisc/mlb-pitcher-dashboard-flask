@@ -2,8 +2,11 @@ from app.services.grade_reconciliation import reconcile_grades
 
 
 def grades(st=None):
-    return {"pitches": {"SL": 118, "ST": st, "FF": 101},
-            "pitch_location": {"SL": 104}, "pitch_pitching": {"SL": 112}}
+    return {
+        "pitches": {"SL": 118, "ST": st, "FF": 101},
+        "pitch_location": {"SL": 104},
+        "pitch_pitching": {"SL": 112},
+    }
 
 
 def test_family_references_never_become_exact_grades():
